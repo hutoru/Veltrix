@@ -75,7 +75,7 @@ import SwiftUI
         provider = suppliedProvider ?? PublicMarketProvider(http: client, demoKey: testing ? nil : Self.loadDemoKey())
         cache = MarketCache(directory: testing ? nil : try? FileManager.default.url(for: .cachesDirectory,
                                                                                    in: .userDomainMask, appropriateFor: nil, create: true))
-        widgetPrivacy = defaults.object(forKey: "widgetPrivacy") as? Bool ?? true
+        widgetPrivacy = defaults.object(forKey: "widgetPrivacy") == nil || defaults.bool(forKey: "widgetPrivacy")
         liveActivities = defaults.object(forKey: "liveActivities") as? Bool ?? true
         liveActivityPrivacy = defaults.object(forKey: "liveActivityPrivacy") as? Bool ?? true
         ledger = Ledger.fresh(name: L.text("Main portfolio"))

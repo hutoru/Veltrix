@@ -9,6 +9,7 @@ on:
         options:
           - release_with_tests
           - release_with_live_activity_test
+          - release_with_widget_smoke
           - release
           - tests
           - unit_tests
@@ -26,7 +27,7 @@ concurrency:
 jobs:
   release:
     needs: tests
-    if: ${{ !cancelled() && (inputs.task == 'release' || ((inputs.task == 'release_with_tests' || inputs.task == 'release_with_live_activity_test') && needs.tests.result == 'success')) }}
+    if: ${{ !cancelled() && (inputs.task == 'release' || (startsWith(inputs.task, 'release_with_') && needs.tests.result == 'success')) }}
     runs-on: macos-15
     timeout-minutes: 16
     steps:
@@ -66,4 +67,4 @@ jobs:
     if: ${{ inputs.task != 'release' }}
     uses: ./.github/workflows/test-ios.yml
     with:
-      scope: ${{ inputs.task == 'release_with_tests' && 'tests' || inputs.task == 'release_with_live_activity_test' && 'live_activity' || inputs.task }}
+      scope: ${{ inputs.task == 'release_with_tests' && 'tests' || inputs.task == 'release_with_live_activity_test' && 'live_activity' || inputs.task == 'release_with_widget_smoke' && 'widget_smoke' || inputs.task }}
