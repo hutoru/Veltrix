@@ -47,6 +47,12 @@ jobs:
           set --
           case "$VELTRIX_TEST_SCOPE" in
             unit_tests) set -- -only-testing:VeltrixUnitTests ;;
+            widget_smoke)
+              set -- -only-testing:VeltrixUnitTests \
+                -only-testing:VeltrixUITests/VeltrixUITests/testTradingUsesNativeDecimalKeyboardAndReviewsQuotes \
+                -only-testing:VeltrixUITests/VeltrixUITests/testRussianLightThemeAndNativeDecimalInput \
+                -only-testing:VeltrixUITests/VeltrixUITests/testSavedTradeReachesIOSNotificationCenter
+              ;;
             live_activity) set -- -only-testing:VeltrixUITests/VeltrixUITests/testLiveActivityAcceptsSavedDepositInSeparatePortfolio ;;
             visual_smoke)
               set -- \
@@ -62,7 +68,19 @@ jobs:
             -destination "platform=iOS Simulator,id=$simulator" \
             -derivedDataPath build/TestDerived -resultBundlePath build/VeltrixTests.xcresult \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
-            -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO
+            -parallel-testing-enabled NO CODE_SIGN_IDENTITY=-
+          if [[ "$VELTRIX_TEST_SCOPE" == 'widget_smoke' || "$VELTRIX_TEST_SCOPE" == 'tests' ]]; then
+            app="$PWD/build/TestDerived/Build/Products/Debug-iphonesimulator/Veltrix.app"
+            xcrun simctl install "$simulator" "$app"
+            xcrun simctl launch --terminate-running-process "$simulator" app.veltrix.simulation -widgetPrivacy NO
+            group="$(xcrun simctl get_app_container "$simulator" app.veltrix.simulation group.app.veltrix.simulation)"
+            snapshot="$group/VeltrixWidget.json"
+            for attempt in {1..15}; do
+              [[ -s "$snapshot" ]] && break
+              sleep 1
+            done
+            jq -e '.balance != "••••••" and .balance != "—" and .updated > 0' "$snapshot" >/dev/null
+          fi
 
       - name: Collect simulator screenshots
         if: always()

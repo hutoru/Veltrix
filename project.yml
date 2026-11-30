@@ -56,7 +56,7 @@ targets:
         INFOPLIST_FILE: VeltrixWidgets/Info.plist
         CODE_SIGN_ENTITLEMENTS: Shared/WidgetGroup.entitlements
         APPLICATION_EXTENSION_API_ONLY: YES
-        IPHONEOS_DEPLOYMENT_TARGET: "16.1"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
         SKIP_INSTALL: YES
         "ARCHS[sdk=iphoneos*]": arm64
   VeltrixUnitTests:

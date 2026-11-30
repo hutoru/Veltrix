@@ -13,6 +13,7 @@ on:
           - tests
           - unit_tests
           - visual_smoke
+          - widget_smoke
         default: release
 
 permissions:

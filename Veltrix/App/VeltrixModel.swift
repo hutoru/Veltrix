@@ -17,8 +17,8 @@ import SwiftUI
     @Published var liveActivityResult: String?
     @Published var liveActivities: Bool { didSet { defaults.set(liveActivities, forKey: "liveActivities"); if !liveActivities { liveActivityResult = nil; LiveOperation.clear() } } }
     @Published var liveActivityPrivacy: Bool { didSet { defaults.set(liveActivityPrivacy, forKey: "liveActivityPrivacy"); if liveActivityPrivacy { LiveOperation.clear() } } }
-    @Published var currency: String { didSet { defaults.set(currency, forKey: "currency") } }
-    @Published var digits: Int { didSet { defaults.set(digits, forKey: "digits") } }
+    @Published var currency: String { didSet { defaults.set(currency, forKey: "currency"); WidgetPublisher.publish(self, force: true) } }
+    @Published var digits: Int { didSet { defaults.set(digits, forKey: "digits"); WidgetPublisher.publish(self, force: true) } }
     @Published var hide: Bool { didSet { defaults.set(hide, forKey: "hide"); if hide { LiveOperation.clear() }; WidgetPublisher.publish(self, force: true) } }
     @Published var theme: VeltrixAppearance { didSet { defaults.set(theme.rawValue, forKey: "theme"); WidgetPublisher.publish(self, force: true) } }
     @Published private(set) var fee: Decimal { didSet { defaults.set(DisplayStored.string(fee), forKey: "fee") } }
@@ -45,7 +45,7 @@ import SwiftUI
     private let http: HTTPClient
     private let cache: MarketCache
     private let defaults: UserDefaults
-    private let testing: Bool
+    let testing: Bool
     private let notificationSink: NotificationSink?
     private var updates: Task<Void, Never>?
     private var stream: Task<Void, Never>?
@@ -363,6 +363,7 @@ import SwiftUI
         guard !testing else { return }
         updates = Task { [weak self] in
             await self?.restoreCache()
+            if let self, !Task.isCancelled { WidgetPublisher.publish(self, force: true) }
             while !Task.isCancelled {
                 await self?.refresh()
                 try? await Task.sleep(nanoseconds: 65_000_000_000)
@@ -457,6 +458,7 @@ import SwiftUI
             let saved = Date()
             for rate in values { rates[rate.quote] = rate }
             fxDate = saved
+            if currency != "USD" { WidgetPublisher.publish(self, force: true) }
             await cache.write(Array(rates.values), key: "fx")
         } catch {}
     }
@@ -539,7 +541,12 @@ import SwiftUI
         let previous = ledger
         try store.save(next)
         ledger = next
-        WidgetPublisher.publish(self, force: previous.selected != next.selected)
+        let current = portfolio
+        let prior = previous.portfolios.first { $0.id == previous.selected }
+        let widgetChanged = current.id != prior?.id || current.cash != prior?.cash ||
+            current.positions != prior?.positions || current.stakes != prior?.stakes ||
+            current.entries.count != prior?.entries.count || current.entries.last != prior?.entries.last
+        WidgetPublisher.publish(self, force: widgetChanged || !notify)
         if !onSet && !testing {
             let before = Set(previous.portfolios.flatMap { ($0.stakes ?? []).map(\.id) })
             let after = Set(next.portfolios.flatMap { ($0.stakes ?? []).map(\.id) })

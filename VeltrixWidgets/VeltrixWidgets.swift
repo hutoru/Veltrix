@@ -75,8 +75,9 @@ private struct WidgetPanel: View {
     var body: some View {
         if family == .accessoryRectangular {
             VStack(alignment: .leading, spacing: 3) {
-                Label("Return", systemImage: "chart.line.uptrend.xyaxis").font(.caption)
-                Text(verbatim: data?.change ?? "—").font(.title2.weight(.medium)).monospacedDigit()
+                Label("Portfolio", systemImage: "wallet.bifold").font(.caption)
+                Text(verbatim: data?.balance ?? "—").font(.title2.weight(.medium)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.5)
             }.frame(maxWidth: .infinity, alignment: .leading)
         } else if #available(iOSApplicationExtension 17.0, *) {
             panel.containerBackground(for: .widget) { background }
@@ -218,6 +219,8 @@ private struct ActivityWidget: Widget {
         PortfolioWidget(section: .market)
         PortfolioWidget(section: .change)
         PortfolioWidget(section: .earn)
-        ActivityWidget()
+        if #available(iOSApplicationExtension 16.1, *) {
+            ActivityWidget()
+        }
     }
 }

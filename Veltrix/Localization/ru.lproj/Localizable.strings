@@ -539,6 +539,7 @@
 "Live Activities" = "Активности в реальном времени";
 "Hide Live Activity amounts" = "Скрывать суммы в активностях";
 "Hide widget amounts" = "Скрывать суммы в виджетах";
+"The widget data container is unavailable. Check App Groups in the installation signature." = "Контейнер виджетов недоступен. Проверьте App Groups в подписи приложения и расширения.";
 "Processing" = "Обработка";
 "Operation failed" = "Ошибка операции";
 "Earn" = "Стейкинг";

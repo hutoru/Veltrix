@@ -11,8 +11,7 @@ import UIKit
 
     static var unavailableReason: String? {
         guard #available(iOS 16.1, *) else { return L.text("Live Activities require iOS 16.1 or later.") }
-        guard let plugins = Bundle.main.builtInPlugInsURL,
-              FileManager.default.fileExists(atPath: plugins.appendingPathComponent("VeltrixWidgets.appex/Info.plist").path) else {
+        guard WidgetData.extensionInstalled else {
             return L.text("The VELTRIX extension is missing from this installation.")
         }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {

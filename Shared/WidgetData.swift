@@ -12,6 +12,11 @@ struct WidgetData: Codable, Equatable {
             .appendingPathComponent("VeltrixWidget.json")
     }
 
+    static var extensionInstalled: Bool {
+        guard let plugins = Bundle.main.builtInPlugInsURL else { return false }
+        return FileManager.default.fileExists(atPath: plugins.appendingPathComponent("VeltrixWidgets.appex/Info.plist").path)
+    }
+
     let appearance: String
     let balance: String
     let change: String

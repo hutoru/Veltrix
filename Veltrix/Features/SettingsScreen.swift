@@ -89,6 +89,9 @@ struct SettingsScreen: View {
             if matches("Notifications", "Price alerts", "Widgets") {
                 Section("Notifications") {
                     Toggle("Hide widget amounts", isOn: $model.widgetPrivacy)
+                    if !UITestMode.enabled, let issue = WidgetPublisher.installationIssue {
+                        Text(verbatim: L.text(issue.rawValue)).font(.footnote).foregroundStyle(theme.muted)
+                    }
                     Toggle("iOS notifications", isOn: Binding(get: { model.pushOperations }, set: updateNotifications))
                     Toggle("Hide amounts in notifications", isOn: $model.privateNotifications)
                     Toggle("Hide balance in notifications", isOn: $model.hideNotificationBalance)

@@ -299,6 +299,7 @@
 "Live Activities" = "Live Activities";
 "Hide Live Activity amounts" = "Hide Live Activity amounts";
 "Hide widget amounts" = "Hide widget amounts";
+"The widget data container is unavailable. Check App Groups in the installation signature." = "The widget data container is unavailable. Check App Groups in the installation signature.";
 "Processing" = "Processing";
 "Operation failed" = "Operation failed";
 "Earn" = "Earn";

@@ -65,8 +65,6 @@ struct TradeEditor: View {
     @State private var reviewedAt: Date?
     @State private var error: String?
     @State private var done = false
-    @State private var processing = false
-    @State private var ringProgress: CGFloat = 0
     @State private var scanner = false
     @State private var network: TransferNetwork?
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -83,19 +81,18 @@ struct TradeEditor: View {
         NavigationStack {
             ScrollView {
                     VStack(spacing: 18) {
-                        if processing || done {
+                        if done {
                             TransactionSuccessView(entry: savedEntry,
                                                    order: model.portfolio.orders.first { $0.id == intent.id },
                                                    summary: confirmedAmount ?? review?.summary ?? "",
                                                    executionPrice: review?.price,
-                                                   iconAsset: asset, processing: processing, progress: ringProgress)
-                                .task { await animateCompletion() }
+                                                   iconAsset: asset)
                         } else if let review {
                             reviewContent(review)
                         } else {
                             editor
                         }
-                        if let error, review != nil && !done && !processing {
+                        if let error, review != nil && !done {
                             Text(verbatim: error).font(.footnote).foregroundStyle(theme.negative)
                         }
                     }
@@ -107,7 +104,7 @@ struct TradeEditor: View {
             .scrollDismissesKeyboard(.interactively)
             .background(theme.background.ignoresSafeArea())
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if !processing && focusedField == nil { footer }
+                if focusedField == nil { footer }
             }
             .navigationTitle(Text(verbatim: navigationTitle))
             .navigationBarTitleDisplayMode(.inline)
@@ -119,7 +116,6 @@ struct TradeEditor: View {
                     }
                     .foregroundStyle(theme.text)
                     .tint(theme.text)
-                    .disabled(processing)
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
@@ -127,7 +123,6 @@ struct TradeEditor: View {
                         .accessibilityIdentifier("keyboard.done")
                 }
             }
-            .interactiveDismissDisabled(processing)
             .fullScreenCover(isPresented: $scanner) {
                 QRScanner { value in label = value; error = nil }
             }
@@ -495,7 +490,7 @@ struct TradeEditor: View {
     }
 
     private func submit(_ review: TradeReview) {
-        guard !processing, !done else { return }
+        guard !done else { return }
         if !review.prices.isEmpty, reviewedAt.map({ Date().timeIntervalSince($0) >= reviewLifetime }) ?? true {
             do {
                 let refreshed = try makeReview()
@@ -510,24 +505,12 @@ struct TradeEditor: View {
         }
         if model.execute(review.command, id: intent.id, showFeedback: false, reviewedPrices: review.prices) {
             error = nil
-            processing = true
+            done = true
+            Feedback.success()
         } else {
             error = model.error
             model.error = nil
         }
-    }
-
-    @MainActor private func animateCompletion() async {
-        guard processing, !done else { return }
-        await Task.yield()
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.68)) { ringProgress = 1 }
-        if !reduceMotion { try? await Task.sleep(nanoseconds: 690_000_000) }
-        guard !Task.isCancelled else { return }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.22)) {
-            done = true
-            processing = false
-        }
-        Feedback.success()
     }
 
     private func makeReview() throws -> TradeReview {
@@ -646,15 +629,10 @@ struct TransactionSuccessView: View {
     let summary: String
     let executionPrice: Decimal?
     let iconAsset: String
-    let processing: Bool
-    let progress: CGFloat
 
     var body: some View {
         VStack(spacing: 14) {
             mark
-            if processing {
-                Text("Updating portfolio").font(.footnote).foregroundStyle(theme.muted)
-            } else {
                 Text(order != nil && entry == nil ? "Limit order placed" : "Operation saved")
                     .font(.title2.weight(.semibold)).accessibilityIdentifier("trade.saved")
                 CountValue(text: entry?.settlementUSD.map { model.money($0, price: true, minimumDigits: 2) } ?? summary)
@@ -675,17 +653,13 @@ struct TransactionSuccessView: View {
                             .navigationBarTitleDisplayMode(.inline)
                     }.buttonStyle(.bordered)
                 }
-            }
         }
         .frame(maxWidth: .infinity).padding(.top, 6)
     }
 
     private var mark: some View {
         ZStack(alignment: .bottomTrailing) {
-            Circle().strokeBorder(theme.separator, lineWidth: 2)
-            Circle().trim(from: 0, to: progress)
-                .stroke(theme.highlight, style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+            Circle().strokeBorder(theme.highlight, lineWidth: 2)
             Group {
                 if let coin = Asset.catalog.first(where: { $0.id == iconAsset }), entry?.asset != "USD" {
                     CoinIcon(asset: coin, url: model.quotes[coin.id]?.image, size: 48)
@@ -696,7 +670,6 @@ struct TransactionSuccessView: View {
             Image(systemName: "checkmark.circle.fill")
                 .font(.title2).foregroundStyle(theme.highlight)
                 .background(theme.surface, in: Circle())
-                .opacity(processing ? 0 : 1)
         }.frame(width: 80, height: 80).accessibilityHidden(true)
     }
 
