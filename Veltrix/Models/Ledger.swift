@@ -136,11 +136,16 @@ struct Portfolio: Codable, Identifiable, Equatable, Sendable {
             return try? MoneyMath.subtractValuation(last, first)
         }
         let trades = entries.filter { $0.date >= cutoff && $0.date <= end && [.buy, .sell, .swap].contains($0.kind) }
-        let ranked = Dictionary(grouping: trades.filter { $0.profit != nil }, by: \.asset).compactMap { asset, entries in
-            (try? entries.compactMap(\.profit).reduce(Decimal.zero, MoneyMath.addValuation)).map { (asset, $0) }
-        }.sorted { $0.1 == $1.1 ? $0.0 < $1.0 : $0.1 > $1.1 }
+        let grouped = Dictionary(grouping: trades.filter { $0.profit != nil }, by: \.asset)
+        var best: (asset: String, profit: Decimal)?
+        for (asset, entries) in grouped {
+            let values = entries.compactMap(\.profit)
+            guard let profit = try? values.reduce(Decimal.zero, MoneyMath.addValuation) else { continue }
+            if let leader = best, leader.profit > profit || (leader.profit == profit && leader.asset < asset) { continue }
+            best = (asset, profit)
+        }
         return PortfolioRecap(profit: result.change?.value, returnRate: result.change?.percent, valueChange: valueChange,
-                              bestAsset: ranked.first?.0, trades: trades.count)
+                              bestAsset: best?.asset, trades: trades.count)
     }
 
     func performance(since cutoff: Date, until end: Date = .distantFuture, liveValue: Decimal? = nil,

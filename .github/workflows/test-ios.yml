@@ -42,6 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           simulator="$(bash scripts/select-simulator.sh)"
+          echo "VELTRIX_SIMULATOR=$simulator" >> "$GITHUB_ENV"
           mkdir -p build
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
           set --
@@ -69,18 +70,22 @@ jobs:
             -derivedDataPath build/TestDerived -resultBundlePath build/VeltrixTests.xcresult \
             -test-timeouts-enabled YES -default-test-execution-time-allowance 180 \
             -parallel-testing-enabled NO CODE_SIGN_IDENTITY=-
-          if [[ "$VELTRIX_TEST_SCOPE" == 'widget_smoke' || "$VELTRIX_TEST_SCOPE" == 'tests' ]]; then
-            app="$PWD/build/TestDerived/Build/Products/Debug-iphonesimulator/Veltrix.app"
-            xcrun simctl install "$simulator" "$app"
-            xcrun simctl launch --terminate-running-process "$simulator" app.veltrix.simulation -widgetPrivacy NO
-            group="$(xcrun simctl get_app_container "$simulator" app.veltrix.simulation group.app.veltrix.simulation)"
-            snapshot="$group/VeltrixWidget.json"
-            for attempt in {1..15}; do
-              [[ -s "$snapshot" ]] && break
-              sleep 1
-            done
-            jq -e '.balance != "••••••" and .balance != "—" and .updated > 0' "$snapshot" >/dev/null
-          fi
+
+      - name: Verify the App Group snapshot on the simulator
+        if: ${{ !cancelled() && (inputs.scope == 'widget_smoke' || inputs.scope == 'tests') && hashFiles('build/TestDerived/Build/Products/Debug-iphonesimulator/Veltrix.app/Veltrix') != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$PWD/build/TestDerived/Build/Products/Debug-iphonesimulator/Veltrix.app"
+          xcrun simctl install "$VELTRIX_SIMULATOR" "$app"
+          xcrun simctl launch --terminate-running-process "$VELTRIX_SIMULATOR" app.veltrix.simulation -widgetPrivacy NO
+          group="$(xcrun simctl get_app_container "$VELTRIX_SIMULATOR" app.veltrix.simulation group.app.veltrix.simulation)"
+          snapshot="$group/VeltrixWidget.json"
+          for attempt in {1..15}; do
+            [[ -s "$snapshot" ]] && break
+            sleep 1
+          done
+          jq -e '.balance != "••••••" and .balance != "—" and .updated > 0' "$snapshot" >/dev/null
 
       - name: Collect simulator screenshots
         if: always()
