@@ -7,6 +7,7 @@ struct OperationAttributes: ActivityAttributes {
         enum Stage: Int, Codable, Hashable { case processing = 1, waiting, saved, failed, cancelled }
         let stage: Stage
         let status: String
+        var receiptAmount: String? = nil
     }
     let operationID: UUID
     let title: String

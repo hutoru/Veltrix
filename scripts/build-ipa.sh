@@ -85,7 +85,7 @@ test ! -d "$app/_CodeSignature"
 
 staging="$(mktemp -d "$build/ipa.XXXXXXXX")"
 trap 'rm -rf -- "$staging"' EXIT
-ipa="VELTRIX-$version-Experience.ipa"
+ipa="VELTRIX-$version-iOS.ipa"
 mkdir "$staging/Payload"
 /usr/bin/ditto "$app" "$staging/Payload/Veltrix.app"
 (cd "$staging" && /usr/bin/zip -qry "$ipa" Payload)

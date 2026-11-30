@@ -2,6 +2,22 @@ import XCTest
 @testable import Veltrix
 
 final class MarketTests: XCTestCase {
+    func testComparisonNormalizesObservedPricesOnTheirSharedWindow() throws {
+        let assets = Array(Asset.cryptoCatalog.prefix(2))
+        let start = Date(timeIntervalSince1970: 0)
+        let first = MarketHistory(samples: [10, 50, 60, 40].enumerated().map {
+            ChartSample(date: start.addingTimeInterval(3_600 * Double($0.offset)), close: Decimal($0.element))
+        }, source: "Test quote history")
+        let second = MarketHistory(samples: [100, 120, 80].enumerated().map {
+            ChartSample(date: start.addingTimeInterval(3_600 * Double($0.offset + 1)), close: Decimal($0.element))
+        }, source: "Test quote history")
+        let lines = ComparisonSeries.make(assets: assets, histories: [assets[0].id: first, assets[1].id: second], range: .day)
+        XCTAssertEqual(lines.count, 2)
+        XCTAssertEqual(lines.first?.samples.map(\.close), [0, 20, -20])
+        XCTAssertEqual(lines.first?.samples, lines.last?.samples)
+        XCTAssertEqual(try XCTUnwrap(lines.first?.volatility), try XCTUnwrap(lines.last?.volatility), accuracy: 0.0001)
+    }
+
     func testRateLimitHonorsRetryAfterWithoutMakingSecondRequest() async throws {
         let transport = MockTransport(status: 429, headers: ["Retry-After": "120"], data: Data())
         let client = HTTPClient(transport: transport)

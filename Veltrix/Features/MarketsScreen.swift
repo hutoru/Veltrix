@@ -55,6 +55,12 @@ struct MarketsScreen: View {
             HStack {
                 Text("Markets").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Spacer()
+                NavigationLink { TokenCompareScreen() } label: {
+                    Image(systemName: "chart.xyaxis.line").frame(width: 44, height: 44)
+                        .background(theme.surface, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Token Compare"))
                 NavigationLink { CurrencyConverter() } label: {
                     Image(systemName: "arrow.left.arrow.right").frame(width: 44, height: 44)
                         .background(theme.surface, in: Circle())

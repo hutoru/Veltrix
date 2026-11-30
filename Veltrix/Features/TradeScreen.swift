@@ -633,26 +633,26 @@ struct TransactionSuccessView: View {
     var body: some View {
         VStack(spacing: 14) {
             mark
-                Text(order != nil && entry == nil ? "Limit order placed" : "Operation saved")
-                    .font(.title2.weight(.semibold)).accessibilityIdentifier("trade.saved")
-                CountValue(text: entry?.settlementUSD.map { model.money($0, price: true, minimumDigits: 2) } ?? summary)
-                    .font(.largeTitle.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.35)
-                if let entry, entry.asset != "USD", entry.settlementUSD != nil {
-                    Text(verbatim: summary).font(.subheadline.monospacedDigit())
-                        .foregroundStyle(theme.muted).lineLimit(1).minimumScaleFactor(0.55)
-                }
-                details
-                if let entry {
-                    NavigationLink("Operation details") { EntryScreen(entry: entry) }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("trade.details")
-                } else if let order {
-                    NavigationLink("Operation details") {
-                        PageScroll { LimitOrderSummary(order: order) }
-                            .navigationTitle("Operation details")
-                            .navigationBarTitleDisplayMode(.inline)
-                    }.buttonStyle(.bordered)
-                }
+            Text(order != nil && entry == nil ? "Limit order placed" : "Operation saved")
+                .font(.title2.weight(.semibold)).accessibilityIdentifier("trade.saved")
+            CountValue(text: entry?.settlementUSD.map { model.money($0, price: true, minimumDigits: 2) } ?? summary)
+                .font(.largeTitle.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.35)
+            if let entry, entry.asset != "USD", entry.settlementUSD != nil {
+                Text(verbatim: summary).font(.subheadline.monospacedDigit())
+                    .foregroundStyle(theme.muted).lineLimit(1).minimumScaleFactor(0.55)
+            }
+            details
+            if let entry {
+                NavigationLink("Operation details") { EntryScreen(entry: entry) }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("trade.details")
+            } else if let order {
+                NavigationLink("Operation details") {
+                    PageScroll { LimitOrderSummary(order: order) }
+                        .navigationTitle("Operation details")
+                        .navigationBarTitleDisplayMode(.inline)
+                }.buttonStyle(.bordered)
+            }
         }
         .frame(maxWidth: .infinity).padding(.top, 6)
     }

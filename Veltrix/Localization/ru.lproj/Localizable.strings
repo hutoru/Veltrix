@@ -539,6 +539,16 @@
 "Live Activities" = "Активности в реальном времени";
 "Hide Live Activity amounts" = "Скрывать суммы в активностях";
 "Hide widget amounts" = "Скрывать суммы в виджетах";
+"Token Compare" = "Сравнение активов";
+"Remove asset" = "Убрать актив";
+"Add comparison asset" = "Добавить актив для сравнения";
+"Trading volume · 24H" = "Объём торгов · 24 ч";
+"Volatility" = "Волатильность";
+"Asset comparison chart" = "График сравнения активов";
+"No comparable price history" = "Нет сопоставимой истории котировок";
+"· Saved market data" = "· Сохранённые котировки";
+"Educational APY" = "Учебный APY";
+"Estimated at maturity" = "Оценка к концу срока";
 "The widget data container is unavailable. Check App Groups in the installation signature." = "Контейнер виджетов недоступен. Проверьте App Groups в подписи приложения и расширения.";
 "Processing" = "Обработка";
 "Operation failed" = "Ошибка операции";

@@ -55,7 +55,9 @@ final class VeltrixUITests: XCTestCase {
         search.tap()
         search.typeText("Separate portfolio")
         dismissKeyboard(in: app)
-        app.switches["Separate portfolio"].tap()
+        let separatePortfolio = app.switches["Separate portfolio"]
+        XCTAssertTrue(separatePortfolio.isHittable)
+        separatePortfolio.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["trade.deposit"].waitForExistence(timeout: 5))
         app.buttons["trade.deposit"].tap()
         enterAmount("100", in: app)

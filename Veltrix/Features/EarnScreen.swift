@@ -48,16 +48,16 @@ struct EarnScreen: View {
             Picker("Term", selection: $term) {
                 ForEach(StakeTerm.allCases) { value in termTitle(value).tag(value) }
             }
-            LabeledContent("Estimated APY", value: Display.percent(rate * 100))
+            LabeledContent("Educational APY", value: Display.percent(rate * 100))
             LabeledContent("Minimum amount", value: Display.number(Stake.minimum) + " " + Asset.ticker(asset))
             LabeledContent("Available balance", value: model.units((try? model.portfolio.freeUnits(asset)) ?? 0))
             Text(term == .flexible ? "Withdraw any time" : "Withdraw after the term ends").font(.caption).foregroundStyle(theme.muted)
             TextField("Amount", text: $amount).keyboardType(.decimalPad)
-            ForEach([1, 30, 365], id: \.self) { days in
+            ForEach(term == .flexible ? [1, 30, 365] : [term.rawValue], id: \.self) { days in
                 if let reward = try? Stake.estimate(units: max(0, units), rate: rate, seconds: Decimal(days * 86_400)) {
                     LabeledContent {
                         Text(verbatim: Display.number(reward, maximum: 12) + " " + Asset.ticker(asset))
-                    } label: { horizon(days) }
+                    } label: { term == .flexible ? horizon(days) : Text("Estimated at maturity") }
                 }
             }
             Button("Stake") {

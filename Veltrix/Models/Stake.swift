@@ -16,6 +16,7 @@ struct Stake: Codable, Equatable, Identifiable, Sendable {
 
     static let rates: [String: Decimal] = [
         "ethereum": Decimal(3) / 100, "solana": Decimal(55) / 1_000, "the-open-network": Decimal(4) / 100,
+        "cardano": Decimal(28) / 1_000, "polkadot": Decimal(8) / 100, "cosmos": Decimal(9) / 100,
     ]
     static let minimum = Decimal(1) / 100
 
@@ -24,10 +25,14 @@ struct Stake: Codable, Equatable, Identifiable, Sendable {
     }
 
     func rewards(at date: Date) throws -> Decimal {
-        let end = min(date, maturity ?? date)
-        let seconds = max(0, floor(end.timeIntervalSince(creditedUntil)))
-        guard seconds.isFinite else { throw SimulationError.invalidAmount }
+        let seconds = (try accrualEnd(at: date)).timeIntervalSince(creditedUntil).rounded()
         return try Self.estimate(units: units, rate: rate, seconds: Decimal(seconds))
+    }
+
+    func accrualEnd(at date: Date) throws -> Date {
+        let seconds = max(0, floor(min(date, maturity ?? date).timeIntervalSince(creditedUntil)))
+        guard seconds.isFinite else { throw SimulationError.invalidAmount }
+        return creditedUntil.addingTimeInterval(seconds)
     }
 
     static func estimate(units: Decimal, rate: Decimal, seconds: Decimal) throws -> Decimal {

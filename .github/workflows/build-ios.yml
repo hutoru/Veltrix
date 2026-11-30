@@ -57,8 +57,8 @@ jobs:
         with:
           name: Veltrix-unsigned-ipa
           path: |
-            build/VELTRIX-*-Experience.ipa
-            build/VELTRIX-*-Experience.ipa.sha256
+            build/VELTRIX-*-iOS.ipa
+            build/VELTRIX-*-iOS.ipa.sha256
           if-no-files-found: error
           retention-days: 7
 

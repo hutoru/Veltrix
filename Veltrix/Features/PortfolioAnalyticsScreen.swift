@@ -3,9 +3,13 @@ import SwiftUI
 struct PortfolioAnalyticsScreen: View {
     @Environment(\.veltrixTheme) private var theme
     @EnvironmentObject private var model: VeltrixModel
-    @State private var range = ChartRange.week
+    @State private var range: ChartRange
     @State private var candles = false
     @State private var fullScreen = false
+
+    init(initialRange: ChartRange = .week) {
+        _range = State(initialValue: initialRange)
+    }
 
     private var portfolio: Portfolio { model.portfolio }
     private var trades: [Entry] { portfolio.entries.filter { [.buy, .sell, .swap].contains($0.kind) } }

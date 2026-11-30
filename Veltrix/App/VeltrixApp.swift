@@ -97,6 +97,8 @@ struct VeltrixRoot: View {
     @State private var showSearch = false
     @State private var widgetRoute: URL?
     @State private var showEarn = false
+    @State private var showWrapped = false
+    @State private var wrappedRange = ChartRange.week
     @State private var notificationEntry: Entry?
     @State private var notificationOrder: LimitOrder?
     @State private var showPriceAlerts = false
@@ -160,6 +162,7 @@ struct VeltrixRoot: View {
                 model.stop()
                 showSearch = false
                 showEarn = false
+                showWrapped = false
                 notificationEntry = nil
                 notificationOrder = nil
                 showPriceAlerts = false
@@ -200,6 +203,13 @@ struct VeltrixRoot: View {
                 EarnScreen().toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showEarn = false } } }
             }
         }
+        .sheet(isPresented: $showWrapped) {
+            NavigationStack {
+                PortfolioAnalyticsScreen(initialRange: wrappedRange)
+                    .navigationDestination(for: Asset.self) { AssetScreen(asset: $0) }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { showWrapped = false } } }
+            }
+        }
         .sheet(item: $notificationEntry) { entry in
             NavigationStack {
                 EntryScreen(entry: entry)
@@ -235,6 +245,10 @@ struct VeltrixRoot: View {
         case "portfolio": tab = .portfolio; navigationReset = UUID()
         case "markets": tab = .markets; navigationReset = UUID()
         case "earn": showEarn = true
+        case "wrapped":
+            guard ["week", "month"].contains(url.lastPathComponent) else { return }
+            wrappedRange = url.lastPathComponent == "month" ? .month : .week
+            showWrapped = true
         case "activity":
             guard let id = UUID(uuidString: url.lastPathComponent) else { return }
             if let entry = model.openNotification(id) { notificationEntry = entry }
@@ -343,7 +357,7 @@ private struct VeltrixGlassTabBar: View {
                         selection = destination
                     } label: {
                         Image(systemName: destination.icon)
-                            .font(.system(size: 25, weight: .regular))
+                            .font(.system(size: 23, weight: .light))
                             .frame(maxWidth: .infinity, minHeight: 48)
                             .contentShape(Rectangle())
                     }
@@ -375,7 +389,7 @@ private struct VeltrixGlassTabBar: View {
                 openSearch()
             } label: {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 25, weight: .regular))
+                    .font(.system(size: 23, weight: .light))
                     .frame(width: 56, height: 56)
                     .contentShape(Circle())
                     .glass(radius: 28)

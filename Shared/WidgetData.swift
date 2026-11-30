@@ -6,6 +6,15 @@ struct WidgetData: Codable, Equatable {
         let detail: String
     }
 
+    struct Wrapped: Codable, Equatable {
+        let returnRate: String
+        let profit: String
+        let valueChange: String
+        let bestAsset: String?
+        let trades: Int
+        let graph: [[Double]]
+    }
+
     static let group = "group.app.veltrix.simulation"
     static var location: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)?
@@ -25,6 +34,8 @@ struct WidgetData: Codable, Equatable {
     let earn: [Row]
     let graph: [[Double]]
     let updated: Date
+    var week: Wrapped? = nil
+    var month: Wrapped? = nil
 
     static func load() -> Self? {
         guard let location, let bytes = try? Data(contentsOf: location) else { return nil }

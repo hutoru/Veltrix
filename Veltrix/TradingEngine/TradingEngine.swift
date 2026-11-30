@@ -183,7 +183,7 @@ enum TradingEngine {
             guard close || reward > 0 else { throw SimulationError.invalidAmount }
             if reward > 0 {
                 try add(reward, basis: 0, asset: stake.asset, to: &portfolio)
-                stake.creditedUntil = min(date, stake.maturity ?? date)
+                stake.creditedUntil = try stake.accrualEnd(at: date)
                 entry = Entry(id: id, date: date, kind: .stakeReward, asset: stake.asset, amount: reward,
                               usd: prices[stake.asset].flatMap { try? MoneyMath.quotedUSD(reward, at: $0) }, reference: stakeID)
                 changedValue = true

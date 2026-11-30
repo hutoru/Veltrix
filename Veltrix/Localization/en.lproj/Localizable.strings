@@ -299,6 +299,16 @@
 "Live Activities" = "Live Activities";
 "Hide Live Activity amounts" = "Hide Live Activity amounts";
 "Hide widget amounts" = "Hide widget amounts";
+"Token Compare" = "Token Compare";
+"Remove asset" = "Remove asset";
+"Add comparison asset" = "Add comparison asset";
+"Trading volume · 24H" = "Trading volume · 24H";
+"Volatility" = "Volatility";
+"Asset comparison chart" = "Asset comparison chart";
+"No comparable price history" = "No comparable price history";
+"· Saved market data" = "· Saved market data";
+"Educational APY" = "Educational APY";
+"Estimated at maturity" = "Estimated at maturity";
 "The widget data container is unavailable. Check App Groups in the installation signature." = "The widget data container is unavailable. Check App Groups in the installation signature.";
 "Processing" = "Processing";
 "Operation failed" = "Operation failed";

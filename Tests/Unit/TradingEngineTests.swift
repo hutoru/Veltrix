@@ -161,6 +161,13 @@ final class TradingEngineTests: XCTestCase {
         bought.portfolios[0].observe(prices: [btc: 140], at: start.addingTimeInterval(3), force: true)
         let adjusted = try TradingEngine.apply(.setCash(1_600), to: bought, at: start.addingTimeInterval(4), prices: [btc: 140])
         XCTAssertEqual(adjusted.portfolios[0].performanceHistory(since: start).map(\.value), [0, 0, 0, 40, 40])
+        let sold = try TradingEngine.apply(.market(.sell, btc, 1, 0), to: adjusted, at: start.addingTimeInterval(5),
+                                            prices: [btc: 140], execution: [btc: 140])
+        let recap = sold.portfolios[0].recap(since: start, until: start.addingTimeInterval(6), liveValue: 1_740)
+        XCTAssertEqual(recap.profit, 40)
+        XCTAssertEqual(recap.valueChange, 740)
+        XCTAssertEqual(recap.trades, 2)
+        XCTAssertEqual(recap.bestAsset, btc)
     }
 
     func testOfflinePositionEditRecordsUnitsWithoutFabricatingValue() throws {

@@ -31,13 +31,14 @@ import WidgetKit
             return
         }
         let now = Date()
-        if !force, let last, now.timeIntervalSince(last.updated) < 60 { return }
+        if !force, let last, now.timeIntervalSince(last.updated) < 900 { return }
         let hide = model.hide || model.widgetPrivacy
         let portfolio = model.portfolio
         let prices = model.prices
         let observed = try? portfolio.value(prices: prices)
-        let performance = portfolio.performance(since: now.addingTimeInterval(-7 * 86_400), until: now,
-                                                liveValue: observed, includesPoints: false)
+        let liveValue = try? portfolio.value(prices: model.usablePrices)
+        let week = wrapped(.week, portfolio: portfolio, liveValue: liveValue, now: now, hide: hide, model: model)
+        let month = wrapped(.month, portfolio: portfolio, liveValue: liveValue, now: now, hide: hide, model: model)
         let ranked = Asset.catalog.compactMap { asset -> (asset: Asset, value: Decimal)? in
             guard let position = portfolio.positions[asset.id], let quote = prices[asset.id],
                   let value = try? MoneyMath.multiply(position.units, quote) else { return nil }
@@ -45,7 +46,31 @@ import WidgetKit
         }.sorted { $0.value == $1.value ? $0.asset.id < $1.asset.id : $0.value > $1.value }
         let favorites = Asset.catalog.filter { model.favorites.contains($0.id) }.prefix(6)
         let stakes = portfolio.stakes ?? []
-        let samples = hide ? [] : portfolio.chart(range: .week, performance: true, liveValue: observed, now: now)
+        let stakeRows = Dictionary(grouping: stakes, by: \.asset).sorted { $0.key < $1.key }.compactMap { asset, positions -> WidgetData.Row? in
+            guard let units = try? positions.map(\.units).reduce(Decimal.zero, MoneyMath.addValuation) else {
+                return nil
+            }
+            return .init(ticker: Asset.ticker(asset), detail: hide ? "••••" : model.units(units))
+        }
+        let data = WidgetData(appearance: model.theme.rawValue, balance: hide ? "••••••" : model.money(observed),
+                              change: week.returnRate,
+                              assets: ranked.prefix(5).map { .init(ticker: $0.asset.ticker, detail: hide ? "••••" : model.money($0.value)) },
+                              favorites: favorites.map { .init(ticker: $0.ticker, detail: hide ? "••••" : model.money(prices[$0.id], price: true)) },
+                              earn: Array(stakeRows.prefix(5)), graph: week.graph, updated: now, week: week, month: month)
+        do {
+            let bytes = try JSONEncoder().encode(data)
+            try bytes.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            last = data
+            WidgetCenter.shared.reloadAllTimelines()
+        } catch {
+            logger.error("Unable to write widget snapshot: \((error as NSError).code, privacy: .public)")
+        }
+    }
+
+    private static func wrapped(_ range: ChartRange, portfolio: Portfolio, liveValue: Decimal?, now: Date,
+                                hide: Bool, model: VeltrixModel) -> WidgetData.Wrapped {
+        let recap = portfolio.recap(since: range.start(from: now) ?? .distantPast, until: now, liveValue: liveValue)
+        let samples = hide ? [] : portfolio.chart(range: range, performance: true, liveValue: liveValue, now: now)
         let stride = max(1, (samples.count - 1 + 94) / 95)
         var segments = [[Double]]()
         var lastSeries: Int?
@@ -55,19 +80,9 @@ import WidgetKit
             segments[segments.count - 1].append(NSDecimalNumber(decimal: sample.close).doubleValue)
             lastSeries = sample.series
         }
-        let data = WidgetData(appearance: model.theme.rawValue, balance: hide ? "••••••" : model.money(observed),
-                              change: hide ? "••••" : Display.percent(performance.change?.percent),
-                              assets: ranked.prefix(5).map { .init(ticker: $0.asset.ticker, detail: hide ? "••••" : model.money($0.value)) },
-                              favorites: favorites.map { .init(ticker: $0.ticker, detail: hide ? "••••" : model.money(prices[$0.id], price: true)) },
-                              earn: stakes.prefix(5).map { .init(ticker: Asset.ticker($0.asset), detail: hide ? "••••" : model.units($0.units)) },
-                              graph: segments, updated: now)
-        do {
-            let bytes = try JSONEncoder().encode(data)
-            try bytes.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            last = data
-            WidgetCenter.shared.reloadAllTimelines()
-        } catch {
-            logger.error("Unable to write widget snapshot: \((error as NSError).code, privacy: .public)")
-        }
+        return .init(returnRate: hide ? "••••" : Display.percent(recap.returnRate),
+                     profit: hide ? "••••" : model.signedMoney(recap.profit),
+                     valueChange: hide ? "••••" : model.signedMoney(recap.valueChange),
+                     bestAsset: recap.bestAsset.map(Asset.ticker), trades: recap.trades, graph: segments)
     }
 }

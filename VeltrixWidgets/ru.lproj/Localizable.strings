@@ -5,3 +5,13 @@
 "Portfolio data from VELTRIX." = "Данные портфеля VELTRIX.";
 "Open VELTRIX to sync data" = "Откройте VELTRIX для обновления данных";
 "No positions yet" = "Нет позиций";
+"Portfolio Balance" = "Баланс портфеля";
+"Lock Screen Balance" = "Баланс на экране блокировки";
+"Wrapped · Week" = "Wrapped · Неделя";
+"Wrapped · Month" = "Wrapped · Месяц";
+"Total return" = "Доходность";
+"Profit & Loss" = "Прибыль и убыток";
+"Portfolio value change" = "Изменение стоимости";
+"Best asset by realized P&L" = "Лучший актив по прибыли";
+"Trades" = "Сделки";
+"7D" = "7 д";

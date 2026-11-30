@@ -1,6 +1,18 @@
 import Charts
 import SwiftUI
 
+struct ComparisonSeries: Identifiable {
+    let asset: Asset
+    let samples: [ChartSample]
+    let volatility: Double?
+    let source: String
+    var id: String { asset.id }
+
+    static func color(_ index: Int) -> Color {
+        [.blue, .teal, .orange][index % 3]
+    }
+}
+
 struct VeltrixChart: View {
     @Environment(\.veltrixTheme) private var theme
     let samples: [ChartSample]
@@ -13,6 +25,7 @@ struct VeltrixChart: View {
     var compareAmounts = false
     var ranges = ChartRange.allCases
     var rangeLabel: (ChartRange) -> String = { $0.displayTitle }
+    var comparison: [ComparisonSeries]? = nil
     var format: (Decimal) -> String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
@@ -33,7 +46,13 @@ struct VeltrixChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
-            if mini {
+            if let comparison {
+                if comparison.isEmpty {
+                    EmptyPanel(icon: "waveform.path", title: "No chart data", detail: "History appears when values become available.")
+                } else {
+                    comparisonPlot(comparison)
+                }
+            } else if mini {
                 if let focus {
                     HStack(spacing: 6) {
                         Text(focus.date.formatted(date: .abbreviated, time: .shortened))
@@ -79,6 +98,69 @@ struct VeltrixChart: View {
         .onChange(of: candles) { _ in clearInteraction() }
         .onChange(of: phase) { state in if state != .active { stopReplay() } }
         .onDisappear { stopReplay() }
+    }
+
+    private func comparisonPlot(_ series: [ComparisonSeries]) -> some View {
+        let selection = selected.map { date in
+            series.map { line in
+                line.samples.min { abs($0.date.timeIntervalSince(date)) < abs($1.date.timeIntervalSince(date)) }
+            }
+        }
+        return VStack(alignment: .leading, spacing: 8) {
+            if let selected {
+                Text(selected.formatted(date: .abbreviated, time: .shortened))
+                    .font(.caption).foregroundStyle(theme.muted)
+            }
+            HStack(spacing: 10) {
+                ForEach(Array(series.enumerated()), id: \.element.id) { index, line in
+                    let sample = selection?[index] ?? line.samples.last
+                    Text(verbatim: line.asset.ticker + " " + (sample.map { format($0.close) } ?? "—"))
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(ComparisonSeries.color(index))
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                }
+            }
+            Chart {
+                ForEach(Array(series.enumerated()), id: \.element.id) { index, line in
+                    ForEach(line.samples) { sample in
+                        LineMark(x: .value("Date", sample.date), y: .value("Return", double(sample.close)),
+                                 series: .value("Asset", line.id))
+                            .foregroundStyle(ComparisonSeries.color(index))
+                            .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
+                    }
+                    if let selection, let sample = selection[index] {
+                        PointMark(x: .value("Date", sample.date), y: .value("Return", double(sample.close)))
+                            .foregroundStyle(ComparisonSeries.color(index)).symbolSize(35)
+                    }
+                }
+                if let selected {
+                    RuleMark(x: .value("Date", selected)).foregroundStyle(theme.muted)
+                        .lineStyle(StrokeStyle(lineWidth: 0.9, dash: [3, 3]))
+                }
+            }
+            .chartXAxis { AxisMarks(values: .automatic(desiredCount: 3)) }
+            .chartYAxis {
+                AxisMarks(values: .automatic(desiredCount: 4)) { value in
+                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 4]))
+                    if let amount = value.as(Double.self), amount.isFinite {
+                        AxisValueLabel { Text(verbatim: format(Decimal(amount))).font(.caption2) }
+                    }
+                }
+            }
+            .chartOverlay { proxy in
+                GeometryReader { geometry in
+                    let plot = geometry[proxy.plotAreaFrame]
+                    Rectangle().fill(.clear).contentShape(Rectangle())
+                        .gesture(DragGesture(minimumDistance: 0).onChanged { event in
+                            let x = min(max(event.location.x - plot.minX, 0), plot.width)
+                            if let date: Date = proxy.value(atX: x) { selected = date }
+                        })
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(height: height)
+            .accessibilityLabel(Text("Asset comparison chart"))
+        }
     }
 
     private var controls: some View {

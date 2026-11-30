@@ -51,11 +51,11 @@ import UIKit
     }
 
     @available(iOS 16.1, *)
-    private static func content(_ stage: OperationAttributes.ContentState.Stage) -> OperationAttributes.ContentState {
+    private static func content(_ stage: OperationAttributes.ContentState.Stage, receiptAmount: String? = nil) -> OperationAttributes.ContentState {
         switch stage {
         case .processing: return .init(stage: stage, status: L.text("Processing"))
         case .waiting: return .init(stage: stage, status: L.text("Open"))
-        case .saved: return .init(stage: stage, status: L.text("Operation saved"))
+        case .saved: return .init(stage: stage, status: L.text("Operation saved"), receiptAmount: receiptAmount)
         case .failed: return .init(stage: stage, status: L.text("Operation failed"))
         case .cancelled: return .init(stage: stage, status: L.text("Cancelled"))
         }
@@ -78,7 +78,12 @@ import UIKit
                                              quantity: quantity, amount: amount, symbol: kind.icon)
         let state = content(saved ? .saved : .processing)
         do {
-            let activity = try Activity.request(attributes: attributes, contentState: state, pushType: nil)
+            let activity: Activity<OperationAttributes>
+            if #available(iOS 16.2, *) {
+                activity = try Activity.request(attributes: attributes, content: .init(state: state, staleDate: nil), pushType: nil)
+            } else {
+                activity = try Activity.request(attributes: attributes, contentState: state, pushType: nil)
+            }
             model.liveActivityResult = L.text("Live Activity accepted by iOS.")
             if saved { displayReceipt(activity, state: state) }
         } catch {
@@ -88,10 +93,18 @@ import UIKit
         }
     }
 
-    static func finish(_ id: UUID, saved: Bool, waiting: Bool = false, cancelled: Bool = false) {
+    static func finish(_ id: UUID, saved: Bool, waiting: Bool = false, cancelled: Bool = false,
+                       entry: Entry? = nil, model: VeltrixModel) {
         guard #available(iOS 16.1, *),
               let activity = Activity<OperationAttributes>.activities.first(where: { $0.attributes.operationID == id }) else { return }
-        let state = content(cancelled ? .cancelled : (waiting ? .waiting : (saved ? .saved : .failed)))
+        let receiptAmount: String?
+        if let entry, !model.hide, !model.liveActivityPrivacy {
+            let amount = model.money(entry.settlementUSD, price: true, minimumDigits: 2)
+            receiptAmount = amount == "—" ? model.units(entry.amount) + " " + Asset.ticker(entry.asset) : amount
+        } else {
+            receiptAmount = nil
+        }
+        let state = content(cancelled ? .cancelled : (waiting ? .waiting : (saved ? .saved : .failed)), receiptAmount: receiptAmount)
         if waiting {
             Task { await activity.update(using: state) }
         } else {

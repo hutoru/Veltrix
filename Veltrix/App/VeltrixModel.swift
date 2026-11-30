@@ -266,6 +266,10 @@ import SwiftUI
 
     func execute(_ command: Command, id: UUID = UUID(), showFeedback: Bool = true,
                  reviewedPrices: [String: Decimal] = [:]) -> Bool {
+        guard !ledger.operationIDs.contains(id) else {
+            error = Display.error(SimulationError.duplicate)
+            return false
+        }
         LiveOperation.start(command, id: id, model: self)
         do {
             let live = usablePrices
@@ -289,7 +293,7 @@ import SwiftUI
             if case .limit = command {
                 settle()
                 if portfolio.orders.contains(where: { $0.id == id && $0.status == .open }) {
-                    LiveOperation.finish(id, saved: true, waiting: true)
+                    LiveOperation.finish(id, saved: true, waiting: true, model: self)
                 }
                 if pushOperations, !onSet, !testing,
                    let order = portfolio.orders.first(where: { $0.id == id && $0.status == .open }) {
@@ -297,12 +301,16 @@ import SwiftUI
                     NotificationService.scheduleOrder(order, balance: balance)
                 }
             } else {
-                if case let .cancel(orderID) = command { LiveOperation.finish(orderID, saved: false, cancelled: true) }
-                LiveOperation.finish(id, saved: true)
+                if case let .cancel(orderID) = command { LiveOperation.finish(orderID, saved: false, cancelled: true, model: self) }
+                let source: Portfolio
+                if case let .payQR(_, from) = command { source = ledger.portfolios.first { $0.id == from } ?? portfolio }
+                else { source = portfolio }
+                let savedEntry = source.entries.last.flatMap { $0.id == id ? $0 : nil }
+                LiveOperation.finish(id, saved: true, entry: savedEntry, model: self)
             }
             return true
         } catch {
-            LiveOperation.finish(id, saved: false)
+            LiveOperation.finish(id, saved: false, model: self)
             self.error = Display.error(error)
             Feedback.failure()
             return false
@@ -558,7 +566,7 @@ import SwiftUI
                 let previousOrders = previous.portfolios.first { $0.id == portfolio.id }?.orders ?? []
                 let alreadyFilled = Set(previousOrders.filter { $0.status == .filled }.map(\.id))
                 for order in portfolio.orders where order.status == .filled && !alreadyFilled.contains(order.id) {
-                    LiveOperation.finish(order.id, saved: true)
+                    LiveOperation.finish(order.id, saved: true, entry: portfolio.entries.last { $0.id == order.id }, model: self)
                 }
             }
         }

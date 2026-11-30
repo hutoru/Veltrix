@@ -61,6 +61,14 @@ struct PortfolioPoint: Codable, Equatable, Sendable {
     var value: Decimal
 }
 
+struct PortfolioRecap {
+    let profit: Decimal?
+    let returnRate: Decimal?
+    let valueChange: Decimal?
+    let bestAsset: String?
+    let trades: Int
+}
+
 struct Portfolio: Codable, Identifiable, Equatable, Sendable {
     var id = UUID()
     var name: String
@@ -116,6 +124,23 @@ struct Portfolio: Codable, Identifiable, Equatable, Sendable {
 
     func performanceHistory(since cutoff: Date) -> [PortfolioPoint] {
         performance(since: cutoff).points
+    }
+
+    func recap(since cutoff: Date, until end: Date, liveValue: Decimal?) -> PortfolioRecap {
+        let result = performance(since: cutoff, until: end, liveValue: liveValue)
+        let firstDate = result.points.first?.date
+        let first = history.first { $0.date == firstDate }?.value
+        let last = liveValue ?? history.last { $0.date <= end }?.value
+        let valueChange: Decimal? = result.change.flatMap { _ in
+            guard let first, let last else { return nil }
+            return try? MoneyMath.subtractValuation(last, first)
+        }
+        let trades = entries.filter { $0.date >= cutoff && $0.date <= end && [.buy, .sell, .swap].contains($0.kind) }
+        let ranked = Dictionary(grouping: trades.filter { $0.profit != nil }, by: \.asset).compactMap { asset, entries in
+            (try? entries.compactMap(\.profit).reduce(Decimal.zero, MoneyMath.addValuation)).map { (asset, $0) }
+        }.sorted { $0.1 == $1.1 ? $0.0 < $1.0 : $0.1 > $1.1 }
+        return PortfolioRecap(profit: result.change?.value, returnRate: result.change?.percent, valueChange: valueChange,
+                              bestAsset: ranked.first?.0, trades: trades.count)
     }
 
     func performance(since cutoff: Date, until end: Date = .distantFuture, liveValue: Decimal? = nil,
