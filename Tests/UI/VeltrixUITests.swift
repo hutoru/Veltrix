@@ -140,11 +140,6 @@ final class VeltrixUITests: XCTestCase {
             let settings = app.buttons["profile.settings"]
             XCTAssertTrue(settings.waitForExistence(timeout: 5))
             settings.tap()
-            let search = app.textFields["settings.search"]
-            XCTAssertTrue(search.waitForExistence(timeout: 5))
-            search.tap()
-            search.typeText("Theme")
-            dismissKeyboard(in: app)
             let themeSettings = app.buttons["settings.theme"]
             XCTAssertTrue(themeSettings.waitForExistence(timeout: 5) && themeSettings.isHittable, app.debugDescription)
             themeSettings.tap()

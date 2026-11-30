@@ -10,6 +10,7 @@ on:
           - release_with_tests
           - release_with_live_activity_test
           - release_with_widget_smoke
+          - release_with_appearance
           - release
           - tests
           - unit_tests
@@ -67,4 +68,4 @@ jobs:
     if: ${{ inputs.task != 'release' }}
     uses: ./.github/workflows/test-ios.yml
     with:
-      scope: ${{ inputs.task == 'release_with_tests' && 'tests' || inputs.task == 'release_with_live_activity_test' && 'live_activity' || inputs.task == 'release_with_widget_smoke' && 'widget_smoke' || inputs.task }}
+      scope: ${{ inputs.task == 'release_with_tests' && 'tests' || inputs.task == 'release_with_live_activity_test' && 'live_activity' || inputs.task == 'release_with_widget_smoke' && 'widget_smoke' || inputs.task == 'release_with_appearance' && 'appearance' || inputs.task }}

@@ -15,6 +15,7 @@ struct SettingsScreen: View {
     @State private var panel: SettingsPanel?
     @State private var export = false
     @State private var search = ""
+    @FocusState private var searchFocused: Bool
     @State private var takeFile = false
     @State private var backup = BackupFile()
     @State private var incoming: Data?
@@ -27,12 +28,22 @@ struct SettingsScreen: View {
                 Image(systemName: "magnifyingglass").foregroundStyle(theme.muted).accessibilityHidden(true)
                 TextField("Search settings", text: $search)
                     .submitLabel(.search).autocorrectionDisabled()
+                    .focused($searchFocused).onSubmit { searchFocused = false }
                     .accessibilityIdentifier("settings.search")
                 if !search.isEmpty {
                     Button { search = "" } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain).accessibilityLabel(Text("Clear search"))
                 }
             }.listRowBackground(theme.surface)
+            if matches("Appearance", "Theme", "App icon") {
+                NavigationLink {
+                    AppearanceSettings()
+                } label: {
+                    LabeledContent("Theme") { Text(model.theme.title).foregroundStyle(theme.muted) }
+                }
+                .listRowBackground(theme.surface)
+                .accessibilityIdentifier("settings.theme")
+            }
             if matches("Account", "Display name", "Username") {
                 Section("Account") {
                     TextField("Display name", text: $profileName)
@@ -46,16 +57,9 @@ struct SettingsScreen: View {
                     LabeledContent("Portfolio created", value: model.portfolio.createdAt.formatted(date: .abbreviated, time: .omitted))
                 }
             }
-            if matches("Preferences", "Display currency", "Theme", "App icon", "App language", "Haptic feedback", "Hide balances") {
+            if matches("Preferences", "Display currency", "App language", "Haptic feedback", "Hide balances") {
                 Section("Preferences") {
                     display.listRowBackground(theme.surface)
-                    NavigationLink {
-                        AppearanceSettings()
-                    } label: {
-                        LabeledContent("Theme") { Text(model.theme.title).foregroundStyle(theme.muted) }
-                    }
-                    .listRowBackground(theme.surface)
-                    .accessibilityIdentifier("settings.theme")
                     Link(destination: URL(string: UIApplication.openSettingsURLString)!) {
                         Label("App language", systemImage: "globe")
                     }
