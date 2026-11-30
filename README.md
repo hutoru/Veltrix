@@ -1,17 +1,18 @@
 # Veltrix
 
-**Beyond the balance.** Нативный симулятор криптовалютного портфеля, торговли и виртуальных карт для iPhone. Балансы, переводы, платежи и ордера существуют внутри симуляции. Приложение не запрашивает регистрацию, доступ к кошельку или банковские реквизиты.
+**Beyond the balance.** Нативный симулятор криптовалютного портфеля, торговли и виртуальных карт для iPhone и Android. Балансы, переводы, платежи и ордера существуют внутри симуляции. Приложение не запрашивает регистрацию, доступ к кошельку или банковские реквизиты.
 
 ## Системные требования
 
 - iPhone XS или другой iPhone с ARM64 и iOS 16.0 либо новее.
+- Android 10 или новее. Android-проект расположен в `android/`.
 - Windows 11 и Git for Windows для работы с кодом.
 - Сборка выполняется на стандартном runner GitHub Actions `macos-15`. Для приватного репозитория сборка расходует включённую квоту аккаунта. В настройках биллинга можно задать остановку при исчерпании бюджета. [GitHub Actions и квоты](https://docs.github.com/en/actions/concepts/billing-and-usage)
 
 ## Скачать IPA на Windows
 
 1. Откройте [Build iOS IPA](https://github.com/hutoru/Veltrix/actions/workflows/build-ios.yml). Чтобы запустить новую сборку, выберите нужную ветку в меню **Run workflow**. Вариант **release_with_tests** сначала запускает регрессии в симуляторе, затем собирает IPA.
-2. В успешном запуске скачайте **Veltrix-unsigned-ipa** и распакуйте артефакт. Для 9.3.0 внутри находятся `VELTRIX-9.3.0-Experience.ipa` и контрольная сумма SHA-256.
+2. В успешном запуске скачайте **Veltrix-unsigned-ipa** и распакуйте `VELTRIX-10.1-iOS.ipa` и контрольную сумму SHA-256.
 3. Через PowerShell можно скачать и одновременно проверить последний успешный артефакт. Скрипт использует вход через Git Credential Manager или GitHub CLI.
 
 ```powershell
@@ -24,10 +25,10 @@
 
 Артефакт GitHub нужно подписать перед установкой. Для бесплатного Apple ID подпись обычно действует 7 дней, после чего приложение нужно обновить через инструмент подписи. AltStore Classic допускает до трёх активных приложений, установленных таким способом. На iOS 16 может потребоваться «Режим разработчика» в разделе «Конфиденциальность и безопасность». [AltStore Classic](https://faq.altstore.io/altstore-classic/your-altstore) · [Режим разработчика Apple](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)
 
-- **Sideloadly.** Установите рекомендованные разработчиком версии iTunes и iCloud с сайта Apple. Подключите разблокированный iPhone по USB, подтвердите доверие этому компьютеру, выберите устройство и `VELTRIX-9.3.0-Experience.ipa`. Введите Apple ID в Sideloadly, нажмите **Start** и следуйте подсказкам на iPhone. [Sideloadly](https://sideloadly.io/)
-- **AltStore Classic.** Установите AltServer на Windows, через него установите AltStore на iPhone, перенесите `VELTRIX-9.3.0-Experience.ipa` на телефон и откройте через **My Apps → +**. Для обновления подписи AltServer должен быть доступен. [Установка AltStore на Windows](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows)
+- **Sideloadly.** Подключите разблокированный iPhone по USB, подтвердите доверие этому компьютеру, выберите устройство и `VELTRIX-10.1-iOS.ipa`. Для обновления используйте тот же Apple ID и идентификатор `app.veltrix.simulation`. Сохраните `VeltrixWidgets.appex` в настройках расширений при подписании. [Sideloadly](https://sideloadly.io/)
+- **AltStore Classic.** Установите AltServer на Windows, через него установите AltStore на iPhone, перенесите `VELTRIX-10.1-iOS.ipa` на телефон и откройте через **My Apps → +**. Для обновления подписи AltServer должен быть доступен. [Установка AltStore на Windows](https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows)
 
-Виджеты и Live Activities входят в расширение WidgetKit для iOS 16.1+. Обмен данными с виджетами требует профиля подписи, который разрешает одну и ту же App Group приложению и расширению.
+Виджеты доступны на iOS 16.0+, Live Activities на iOS 16.1+. Профили приложения и расширения должны разрешать один контейнер `group.app.veltrix.simulation`. В настройках VELTRIX показана диагностика отсутствующего расширения или контейнера. [Настройка App Groups](https://developer.apple.com/documentation/xcode/configuring-app-groups)
 
 ## Данные и операции
 
@@ -50,3 +51,12 @@ bash scripts/build-ipa.sh
 ```
 
 Workflow запускает XCTest и XCUITest перед сборкой. Скрипт сверяет архитектуру ARM64, минимальную версию iOS, платформу Mach-O, подпись и содержимое `Payload/Veltrix.app`. Физический iPhone и подпись Apple ID проверяются отдельно. [Матрица функций](FEATURE_MATRIX.md) · [Решения](DECISIONS.md) · [Задачи и проверки](TASKS.md)
+
+Android собирается на Windows с JDK 17, Android SDK Platform 35 и Build Tools 35.0.0.
+
+```powershell
+Set-Location android
+.\gradlew.bat testReleaseUnitTest assembleRelease
+```
+
+Gradle помещает неподписанный APK в `android/app/build/outputs/apk/release/`. Для установки подпишите его ключом VELTRIX и используйте тот же ключ для последующих обновлений. Резервные копии Android содержат локальные портфели и операции в отдельном формате Android.

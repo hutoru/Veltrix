@@ -1,0 +1,4 @@
+<resources>
+    <string name="widget_balance">Portfolio Balance</string><string name="widget_market">Market Watch</string>
+    <string name="widget_earn">Earn</string><string name="widget_week">Wrapped · Week</string><string name="widget_month">Wrapped · Month</string>
+</resources>

@@ -8,6 +8,12 @@ DerivedData/
 *.xcuserstate
 *.xcresult
 *.ipa
+*.apk
+*.jks
+*.keystore
+*.veltrix-backup.json
+.gradle/
+local.properties
 *.mobileprovision
 *.p12
 .env

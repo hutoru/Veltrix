@@ -1,0 +1,4 @@
+<resources>
+    <string name="widget_balance">Баланс портфеля</string><string name="widget_market">Избранное на рынке</string>
+    <string name="widget_earn">Стейкинг</string><string name="widget_week">Wrapped · Неделя</string><string name="widget_month">Wrapped · Месяц</string>
+</resources>
