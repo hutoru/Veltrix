@@ -89,8 +89,13 @@ import kotlin.math.roundToInt
                 }, onHorizontalDrag = { _, amount -> drag += amount })
         }.offset { IntOffset(offset.roundToInt(), 0) }) {
             AnimatedContent(ui.amount(portfolio.value(ui.prices)), label = "portfolio balance") { LedgerAmount(it) }
+            val changeColor = when (recap.profit?.signum()) {
+                -1 -> MaterialTheme.colorScheme.error
+                1 -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+            }
             Text(if (ui.prefs.hidden) "••••" else "${ui.amount(recap.profit)}  ${percent(recap.percent, ui.prefs.language)}",
-                color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                color = changeColor, style = MaterialTheme.typography.bodyMedium)
         }
         if (portfolios.size > 1) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {

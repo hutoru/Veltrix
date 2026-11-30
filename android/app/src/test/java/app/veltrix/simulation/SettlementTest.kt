@@ -66,4 +66,8 @@ class SettlementTest {
         assertEquals(listOf("0", "20", "-20"), lines[0].points.map { it.value.view() })
         assertEquals(lines[0].points.map { it.value.view() }, lines[1].points.map { it.value.view() })
     }
+
+    @Test fun negligibleNegativeReturnDisplaysZeroWithoutAMinus() {
+        assertEquals("0.00%", percent("-0.001".toBigDecimal(), "en"))
+    }
 }

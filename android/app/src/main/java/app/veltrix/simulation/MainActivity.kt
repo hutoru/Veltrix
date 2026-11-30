@@ -103,7 +103,11 @@ class MainActivity : FragmentActivity() {
 
     private fun readRoute(intent: Intent) {
         val route = intent.getStringExtra("route") ?: return
-        link = Route(route, intent.getStringExtra("record"))
+        if (route in setOf("home", "markets", "earn", "wrappedWeek", "wrappedMonth")) link = Route(route)
+        if (route == "activity") {
+            val record = intent.getStringExtra("record")?.takeIf { it.length == 36 }
+            if (record != null) link = Route(route, record)
+        }
     }
 
     private fun decodePhoto(uri: Uri): String {
@@ -143,11 +147,18 @@ class MainActivity : FragmentActivity() {
         val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
         val light = settings.theme == "light" || settings.theme == "system" && !systemDark
         val dark = settings.theme == "dark" || settings.theme == "system" && systemDark
-        val colorScheme = when {
+        val baseScheme = when {
             light -> lightColorScheme(primary = Color(0xFF1756C6), background = Color.White, surface = Color(0xFFF2F2F5), surfaceVariant = Color(0xFFE8E8EC))
             dark -> darkColorScheme(primary = Color(0xFF77A4FF), background = Color.Black, surface = Color(0xFF19191B), surfaceVariant = Color(0xFF242426))
             else -> darkColorScheme(primary = Color(0xFF91B8FF), background = Color(0xFF0F111B), surface = Color(0xFF191D2B), surfaceVariant = Color(0xFF242938))
         }
+        val selection = if (light) Color(0xFFDCE8FA) else Color(0xFF263857)
+        val selectionInk = if (light) Color(0xFF143262) else Color(0xFFD8E6FF)
+        val colorScheme = baseScheme.copy(primaryContainer = selection, onPrimaryContainer = selectionInk,
+            secondary = baseScheme.primary, secondaryContainer = selection, onSecondaryContainer = selectionInk,
+            tertiary = baseScheme.primary, tertiaryContainer = selection, onTertiaryContainer = selectionInk,
+            surfaceTint = baseScheme.primary, outline = if (light) Color(0xFF737A88) else Color(0xFF8F9CB1),
+            outlineVariant = if (light) Color(0xFFD5DAE3) else Color(0xFF323A4B))
         SideEffect {
             androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = light
             androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = light

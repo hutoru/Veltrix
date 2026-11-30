@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.NumberFormat
 import java.util.Currency
 import java.util.Locale
@@ -30,7 +31,11 @@ fun money(value: BigDecimal?, unit: String = "USD", language: String = "system",
 
 fun percent(value: BigDecimal?, language: String = "system"): String {
     if (value == null) return "—"
-    return NumberFormat.getPercentInstance(locale(language)).apply { maximumFractionDigits = 2 }.format(value.movePointLeft(2))
+    val rounded = value.setScale(2, RoundingMode.HALF_EVEN)
+    return NumberFormat.getPercentInstance(locale(language)).apply {
+        minimumFractionDigits = 2
+        maximumFractionDigits = 2
+    }.format(rounded.movePointLeft(2))
 }
 
 class WalletModel(application: Application) : AndroidViewModel(application) {
