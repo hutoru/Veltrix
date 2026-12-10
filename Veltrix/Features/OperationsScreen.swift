@@ -53,6 +53,12 @@ struct OperationsScreen: View {
                 }
             }
             VStack(spacing: 0) {
+                NavigationLink { FuturesMarketScreen() } label: { OperationsRow(title: "USDT-M Futures", icon: "chart.bar.xaxis") }
+                    .accessibilityIdentifier("operations.futures")
+                Divider().overlay(theme.separator)
+                NavigationLink { TradingAccountsScreen() } label: { OperationsRow(title: "Trading accounts", icon: "wallet.pass") }
+                    .accessibilityIdentifier("operations.accounts")
+                Divider().overlay(theme.separator)
                 Button { open(.swap) } label: { OperationsRow(title: "Quick swap", icon: "arrow.left.arrow.right") }
                 Divider().overlay(theme.separator)
                 Button { Feedback.tap(); scanner = true } label: { OperationsRow(title: "Scan QR code", icon: "qrcode.viewfinder") }

@@ -2,6 +2,63 @@ import XCTest
 @testable import Veltrix
 
 final class MarketTests: XCTestCase {
+    func testPerpetualTickerKeepsMarketPricesSeparateAndUsesSourceTimestamp() async throws {
+        let data = Data("""
+        {"retCode":0,"time":1700000000000,"result":{"category":"linear","list":[
+          {"symbol":"BTCUSDT","lastPrice":"47566.8","markPrice":"47565.68","indexPrice":"47583.9",
+           "price24hPcnt":"-0.040895","fundingRate":"0.00005185","openInterest":""}]}}
+        """.utf8)
+        let transport = MockTransport(status: 200, data: data)
+        let market = FuturesMarketData(http: HTTPClient(transport: transport))
+        let ticker = try await market.ticker(.bitcoin)
+        XCTAssertEqual(ticker.last, Decimal(string: "47566.8"))
+        XCTAssertEqual(ticker.mark, Decimal(string: "47565.68"))
+        XCTAssertEqual(ticker.index, Decimal(string: "47583.9"))
+        XCTAssertEqual(ticker.changePercent, Decimal(string: "-4.0895"))
+        XCTAssertEqual(ticker.fundingRate, Decimal(string: "0.00005185"))
+        XCTAssertNil(ticker.openInterest)
+        XCTAssertNil(ticker.volume)
+        XCTAssertEqual(ticker.updated, Date(timeIntervalSince1970: 1_700_000_000))
+        XCTAssertTrue(ticker.isFresh(at: Date(timeIntervalSince1970: 1_700_000_045)))
+        XCTAssertFalse(ticker.isFresh(at: Date(timeIntervalSince1970: 1_700_000_046)))
+        XCTAssertFalse(ticker.isFresh(at: Date(timeIntervalSince1970: 1_699_999_994)))
+    }
+
+    func testPerpetualCandlesAreChronologicalAndRequestSelectedInterval() async throws {
+        let data = Data("""
+        {"retCode":0,"result":{"symbol":"ETHUSDT","category":"linear","list":[
+          ["1700000900000","100","105","98","101","2"],
+          ["1700000000000","101","104","95","100","3"]]}}
+        """.utf8)
+        let transport = MockTransport(status: 200, data: data)
+        let market = FuturesMarketData(http: HTTPClient(transport: transport))
+        let candles = try await market.candles(.ether, interval: .fifteenMinutes)
+        XCTAssertEqual(candles.map(\.close), [100, 101])
+        XCTAssertEqual(candles.first?.open, 101)
+        XCTAssertEqual(candles.last?.high, 105)
+        let request = await transport.lastRequest
+        let url = try XCTUnwrap(request?.url)
+        XCTAssertEqual(url.path, "/v5/market/kline")
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+        XCTAssertTrue(items?.contains(URLQueryItem(name: "interval", value: "15")) ?? false)
+        XCTAssertTrue(items?.contains(URLQueryItem(name: "symbol", value: "ETHUSDT")) ?? false)
+    }
+
+    func testPerpetualRateLimitStopsSubsequentRequests() async throws {
+        let transport = MockTransport(status: 200, data: Data(#"{"retCode":10006}"#.utf8))
+        let market = FuturesMarketData(http: HTTPClient(transport: transport))
+        for _ in 0..<2 {
+            do {
+                _ = try await market.ticker(.bitcoin)
+                XCTFail("Expected cooldown")
+            } catch {
+                XCTAssertEqual(error as? MarketError, .rateLimited)
+            }
+        }
+        let requests = await transport.requests
+        XCTAssertEqual(requests, 1)
+    }
+
     func testComparisonNormalizesObservedPricesOnTheirSharedWindow() throws {
         let assets = Array(Asset.cryptoCatalog.prefix(2))
         let start = Date(timeIntervalSince1970: 0)

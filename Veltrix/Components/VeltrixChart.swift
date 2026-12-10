@@ -23,6 +23,7 @@ struct VeltrixChart: View {
     var compact = false
     var mini = false
     var compareAmounts = false
+    var showsRangePicker = true
     var ranges = ChartRange.allCases
     var rangeLabel: (ChartRange) -> String = { $0.displayTitle }
     var comparison: [ComparisonSeries]? = nil
@@ -165,24 +166,26 @@ struct VeltrixChart: View {
 
     private var controls: some View {
         VStack(alignment: .leading, spacing: 13) {
-            HStack(spacing: 2) {
-                ForEach(ranges, id: \.self) { value in
-                    Button {
-                        range = value
-                        Feedback.tap()
-                    } label: {
-                        Text(verbatim: rangeLabel(value)).font(.system(size: 11, weight: .semibold, design: .monospaced))
-                            .frame(maxWidth: .infinity, minHeight: 40)
-                            .foregroundStyle(range == value ? theme.highlight : theme.muted)
-                            .background(range == value ? theme.accent.opacity(0.15) : .clear,
-                                        in: RoundedRectangle(cornerRadius: 9))
+            if showsRangePicker {
+                HStack(spacing: 2) {
+                    ForEach(ranges, id: \.self) { value in
+                        Button {
+                            range = value
+                            Feedback.tap()
+                        } label: {
+                            Text(verbatim: rangeLabel(value)).font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                .frame(maxWidth: .infinity, minHeight: 40)
+                                .foregroundStyle(range == value ? theme.highlight : theme.muted)
+                                .background(range == value ? theme.accent.opacity(0.15) : .clear,
+                                            in: RoundedRectangle(cornerRadius: 9))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(range == value ? .isSelected : [])
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(range == value ? .isSelected : [])
                 }
+                .padding(.vertical, 4)
+                .overlay(alignment: .top) { Rectangle().fill(theme.separator).frame(height: 1) }
             }
-            .padding(.vertical, 4)
-            .overlay(alignment: .top) { Rectangle().fill(theme.separator).frame(height: 1) }
 
             HStack(spacing: 12) {
                 if allowsCandles {

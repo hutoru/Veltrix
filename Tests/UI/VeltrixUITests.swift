@@ -123,6 +123,53 @@ final class VeltrixUITests: XCTestCase {
         XCTAssertTrue(app.buttons["asset.sell"].isHittable)
     }
 
+    func testFuturesMarketShowsLocalizedUnavailableState() {
+        let app = launch(language: "ru", locale: "ru_RU")
+        app.buttons["tab.operations"].tap()
+        let futures = app.buttons["operations.futures"]
+        XCTAssertTrue(futures.waitForExistence(timeout: 5))
+        if !futures.isHittable { app.swipeUp() }
+        futures.tap()
+        XCTAssertTrue(app.navigationBars["Фьючерсы USDT-M"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Котировки фьючерсов недоступны"].waitForExistence(timeout: 5))
+    }
+
+    func testFundingDepositAndInternalTransferUpdateAccountHistory() {
+        let app = launch()
+        app.buttons["tab.operations"].tap()
+        let accounts = app.buttons["operations.accounts"]
+        XCTAssertTrue(accounts.waitForExistence(timeout: 5))
+        if !accounts.isHittable { app.swipeUp() }
+        accounts.tap()
+        XCTAssertTrue(app.navigationBars["Trading accounts"].waitForExistence(timeout: 5))
+        let deposit = app.buttons["Deposit to Funding"]
+        if !deposit.isHittable { app.swipeUp() }
+        deposit.tap()
+        let amount = app.textFields["accounts.amount"]
+        if !amount.isHittable { app.swipeUp() }
+        amount.tap()
+        amount.typeText("150")
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
+        dismissKeyboard(in: app)
+        let submit = app.buttons["accounts.submit"]
+        if !submit.isHittable { app.swipeUp() }
+        submit.tap()
+        let transfer = app.buttons["Internal transfer"]
+        if !transfer.isHittable { app.swipeUp() }
+        transfer.tap()
+        if !amount.isHittable { app.swipeUp() }
+        amount.tap()
+        amount.typeText("25")
+        dismissKeyboard(in: app)
+        if !submit.isHittable { app.swipeUp() }
+        submit.tap()
+        app.navigationBars["Trading accounts"].buttons.element(boundBy: 0).tap()
+        let activity = app.buttons["operations.activity"]
+        for _ in 0..<3 where !activity.isHittable { app.swipeUp() }
+        activity.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["activity.accountTransfer"].waitForExistence(timeout: 5))
+    }
+
     private func openActivity(in app: XCUIApplication) {
         app.buttons["tab.operations"].tap()
         let activity = app.buttons["operations.activity"]

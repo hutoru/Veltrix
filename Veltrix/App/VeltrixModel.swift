@@ -5,6 +5,7 @@ import SwiftUI
     typealias NotificationSink = @MainActor (Entry, Bool, NotificationService.OperationAmounts?) -> Void
     @Published private(set) var ledger: Ledger
     @Published private(set) var quotes: [String: Quote] = [:]
+    @Published private(set) var perpetualQuotes: [PerpetualPair: PerpetualTicker] = [:]
     @Published private(set) var rates: [String: FXRate] = [:]
     @Published private(set) var loading = false
     @Published private(set) var marketMessage: String?
@@ -43,12 +44,14 @@ import SwiftUI
     private var onSetStore: (any LedgerStore)?
     private var provider: any MarketDataProvider
     private let http: HTTPClient
+    let futuresMarket: FuturesMarketData
     private let cache: MarketCache
     private let defaults: UserDefaults
     let testing: Bool
     private let notificationSink: NotificationSink?
     private var updates: Task<Void, Never>?
     private var stream: Task<Void, Never>?
+    private var futuresUpdates: Task<Void, Never>?
     private var fxLoading = false
     private var inForeground = false
     private var geckoOnline = false
@@ -72,6 +75,7 @@ import SwiftUI
         }
         let client = HTTPClient()
         http = client
+        futuresMarket = FuturesMarketData(http: client)
         provider = suppliedProvider ?? PublicMarketProvider(http: client, demoKey: testing ? nil : Self.loadDemoKey())
         cache = MarketCache(directory: testing ? nil : try? FileManager.default.url(for: .cachesDirectory,
                                                                                    in: .userDomainMask, appropriateFor: nil, create: true))
@@ -275,7 +279,8 @@ import SwiftUI
             let live = usablePrices
             guard reviewedPrices.keys.allSatisfy({ live[$0] != nil }) else { throw SimulationError.missingQuote }
             let execution = live.merging(reviewedPrices) { _, reviewed in reviewed }
-            let next = try TradingEngine.apply(command, to: ledger, id: id, prices: live, execution: execution)
+            let next = try TradingEngine.apply(command, to: ledger, id: id, prices: live, execution: execution,
+                                               futuresQuotes: settlementQuotes)
             try commit(next, notify: true)
             if showFeedback {
                 Feedback.success()
@@ -389,17 +394,67 @@ import SwiftUI
                 delay = min(delay * 2, 120)
             }
         }
+        futuresUpdates = Task { [weak self] in
+            while !Task.isCancelled {
+                await self?.refreshOpenFutures()
+                try? await Task.sleep(nanoseconds: 15_000_000_000)
+            }
+        }
     }
 
     func stop() {
         inForeground = false
         updates?.cancel()
         stream?.cancel()
+        futuresUpdates?.cancel()
         updates = nil
         stream = nil
+        futuresUpdates = nil
+        perpetualQuotes.removeAll()
         geckoOnline = false
         ticks.removeAll()
         rebuildQuotes()
+    }
+
+    func acceptFuturesQuotes(_ observed: [PerpetualTicker]) {
+        guard inForeground, !storageError else { return }
+        let date = Date()
+        var merged = perpetualQuotes
+        for ticker in observed where ticker.isFresh(at: date) {
+            if let previous = merged[ticker.pair], previous.updated >= ticker.updated { continue }
+            merged[ticker.pair] = ticker
+        }
+        if observed.contains(where: {
+            merged[$0.pair]?.updated != perpetualQuotes[$0.pair]?.updated
+        }) {
+            perpetualQuotes = merged
+        }
+        do {
+            let next = try TradingEngine.settleFutures(ledger, quotes: settlementQuotes, prices: usablePrices, at: date)
+            if next != ledger { try commit(next, notify: true) }
+        } catch {
+            self.error = Display.error(error)
+        }
+    }
+
+    var settlementQuotes: [PerpetualPair: FuturesQuote] {
+        guard let rate = usablePrices["tether"] else { return [:] }
+        return perpetualQuotes.mapValues { FuturesQuote(ticker: $0, usdPerUSDT: rate) }
+    }
+
+    private func refreshOpenFutures() async {
+        let pairs = Set(ledger.portfolios.flatMap { $0.futures?.positions.values.map(\.pair) ?? [] })
+        guard !pairs.isEmpty else { return }
+        let market = futuresMarket
+        let observations = await withTaskGroup(of: PerpetualTicker?.self, returning: [PerpetualTicker].self) { group in
+            for pair in pairs { group.addTask { try? await market.ticker(pair) } }
+            var results: [PerpetualTicker] = []
+            for await result in group {
+                if let result { results.append(result) }
+            }
+            return results
+        }
+        if !Task.isCancelled { acceptFuturesQuotes(observations) }
     }
 
     func refresh() async {
@@ -553,6 +608,7 @@ import SwiftUI
         let prior = previous.portfolios.first { $0.id == previous.selected }
         let widgetChanged = current.id != prior?.id || current.cash != prior?.cash ||
             current.positions != prior?.positions || current.stakes != prior?.stakes ||
+            current.fundingCash != prior?.fundingCash || current.futures?.balance != prior?.futures?.balance ||
             current.entries.count != prior?.entries.count || current.entries.last != prior?.entries.last
         WidgetPublisher.publish(self, force: widgetChanged || !notify)
         if !onSet && !testing {
@@ -581,7 +637,9 @@ import SwiftUI
                     let units = Display.number(entry.amount, maximum: FinancialFormatter.pricePrecision(entry.amount, minimum: 4))
                     let quantity = entry.asset == "USD" ? nil : "\(units) \(Asset.ticker(entry.asset))"
                     let amount = entry.settlementUSD.map(notificationMoney) ?? quantity
-                    let balance = entry.availableCashAfterFill ?? (try? portfolio.freeCash()) ?? portfolio.cash
+                    let balance = entry.destinationAccount.map { account in
+                        (try? portfolio.transferable(from: account)) ?? 0
+                    } ?? entry.availableCashAfterFill ?? (try? portfolio.freeCash()) ?? portfolio.cash
                     summary = .init(quantity: privateNotifications ? nil : quantity, amount: privateNotifications ? nil : amount,
                                     balance: hideNotificationBalance ? nil : notificationMoney(balance))
                 }

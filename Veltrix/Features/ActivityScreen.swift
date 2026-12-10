@@ -16,6 +16,13 @@ extension OperationKind {
         case .cardPayment: return "Card payment"
         case .refund: return "Refund"
         case .stakeReward: return "Staking reward"
+        case .accountTransfer: return "Internal transfer"
+        case .futuresOpen: return "Futures position opened"
+        case .futuresClose: return "Futures position closed"
+        case .futuresLiquidation: return "Futures liquidation"
+        case .futuresStopLoss: return "Stop Loss executed"
+        case .futuresTakeProfit: return "Take Profit executed"
+        case .futuresMargin: return "Futures margin added"
         }
     }
 
@@ -34,6 +41,12 @@ extension OperationKind {
         case .cardPayment: return "creditcard"
         case .refund: return "arrow.counterclockwise"
         case .stakeReward: return "chart.bar.xaxis"
+        case .accountTransfer: return "arrow.left.arrow.right"
+        case .futuresOpen: return "plus.circle"
+        case .futuresClose: return "minus.circle"
+        case .futuresLiquidation, .futuresStopLoss: return "exclamationmark.circle"
+        case .futuresTakeProfit: return "checkmark.circle"
+        case .futuresMargin: return "shield.lefthalf.filled"
         }
     }
 
@@ -47,6 +60,13 @@ extension OperationKind {
         case .qrPayment: return L.text("QR payment")
         case .cardPayment: return L.text("Card payment")
         case .stakeReward: return L.text("Staking reward")
+        case .accountTransfer: return L.text("Internal transfer")
+        case .futuresOpen: return L.text("Futures position opened")
+        case .futuresClose: return L.text("Futures position closed")
+        case .futuresLiquidation: return L.text("Futures liquidation")
+        case .futuresStopLoss: return L.text("Stop Loss executed")
+        case .futuresTakeProfit: return L.text("Take Profit executed")
+        case .futuresMargin: return L.text("Futures margin added")
         default: return L.text(rawValue.capitalized)
         }
     }
@@ -67,8 +87,10 @@ struct ActivityScreen: View {
 
         func includes(_ kind: OperationKind) -> Bool {
             switch self {
-            case .trades: return [.buy, .sell, .swap].contains(kind)
-            case .transfers: return [.send, .receive, .deposit, .qrPayment, .stakeReward].contains(kind)
+            case .trades:
+                return [.buy, .sell, .swap, .futuresOpen, .futuresClose, .futuresLiquidation,
+                        .futuresStopLoss, .futuresTakeProfit, .futuresMargin].contains(kind)
+            case .transfers: return [.send, .receive, .deposit, .qrPayment, .stakeReward, .accountTransfer].contains(kind)
             case .cards: return [.cardTopUp, .cardReturn, .cardPayment, .refund].contains(kind)
             }
         }
@@ -351,6 +373,15 @@ struct EntryScreen: View {
             VStack(alignment: .leading, spacing: 16) {
                 LabeledContent("Amount", value: summary)
                 LabeledContent("Date", value: entry.date.formatted(date: .abbreviated, time: .standard))
+                if let source = entry.sourceAccount {
+                    LabeledContent("From account", value: L.text(source.title))
+                }
+                if let destination = entry.destinationAccount {
+                    LabeledContent("To account", value: L.text(destination.title))
+                }
+                if let side = entry.futuresSide {
+                    LabeledContent("Position side", value: L.text(side == .long ? "Long" : "Short"))
+                }
                 if let usd = entry.usd, entry.asset != "USD" { LabeledContent("Value", value: model.money(usd)) }
                 if entry.fee != 0 { LabeledContent("Fee", value: model.money(entry.fee, price: true)) }
                 if let profit = entry.profit { LabeledContent("Realized P&L", value: model.money(profit)) }

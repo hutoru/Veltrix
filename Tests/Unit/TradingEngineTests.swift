@@ -80,6 +80,19 @@ final class TradingEngineTests: XCTestCase {
         XCTAssertEqual(units, try MoneyMath.divide(100, decimal("63.17")))
     }
 
+    func testMarketBuyWithSixFractionalDigitsUsesExactNotionalInBothLocales() throws {
+        let expected = decimal("2332.223322")
+        for input in ["2332,223322", "2332.223322"] {
+            let amount = try XCTUnwrap(FinancialFormatter.amount(input))
+            XCTAssertEqual(amount, expected)
+            let bought = try execute(.marketNotional(.buy, btc, amount, decimal("0.001")),
+                                     .fresh(cash: 5_000, date: start), bitcoin: decimal("59617.9"))
+            XCTAssertEqual(bought.portfolios[0].entries.last?.settlementUSD, decimal("2334.555545322"))
+            XCTAssertEqual(bought.portfolios[0].cash, decimal("2665.444454678"))
+            XCTAssertEqual(try SimulationBackup.load(SimulationBackup.export(bought)), bought)
+        }
+    }
+
     func testSmallFiatBuyCanBeValuedAndSoldByItsExactCoinQuantity() throws {
         let ledger = Ledger.fresh(cash: 10_000, date: start)
         let price = decimal("59617.9")

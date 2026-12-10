@@ -102,6 +102,7 @@ enum FinancialFormatter {
             case .alreadyRefunded: return L.text("This payment was already refunded.")
             case .invalidName: return L.text("Enter a name.")
             case .invalidAddress: return L.text("Check the address format for the selected network.")
+            case .futuresPositionConflict: return L.text("Close the existing position before changing side, margin mode, or leverage.")
             }
         }
         if let issue = error as? MarketError {

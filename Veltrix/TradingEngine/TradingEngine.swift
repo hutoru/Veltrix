@@ -10,6 +10,9 @@ enum Command: Sendable {
     case registerQR(LocalPaymentRequest, replacing: UUID?)
     case payQR(UUID, from: UUID)
     case deposit(Decimal)
+    case depositFunding(Decimal)
+    case moveAccountFunds(Decimal, from: TradingAccount, to: TradingAccount)
+    case futures(FuturesAction)
     case setCash(Decimal)
     case setPosition(String, Decimal, Decimal)
     case createPortfolio(String, Decimal)
@@ -30,7 +33,8 @@ enum Command: Sendable {
 enum TradingEngine {
     static func apply(
         _ command: Command, to original: Ledger, id: UUID = UUID(), at date: Date = Date(),
-        prices: [String: Decimal] = [:], execution: [String: Decimal] = [:]
+        prices: [String: Decimal] = [:], execution: [String: Decimal] = [:],
+        futuresQuotes: [PerpetualPair: FuturesQuote] = [:]
     ) throws -> Ledger {
         var ledger = original
         guard ledger.operationIDs.insert(id).inserted else { throw SimulationError.duplicate }
@@ -144,6 +148,40 @@ enum TradingEngine {
             portfolio.cash = try MoneyMath.add(portfolio.cash, amount)
             entry = Entry(id: id, date: date, kind: .deposit, asset: "USD", amount: amount, usd: amount, externalFlow: amount)
             changedValue = true
+
+        case let .depositFunding(amount):
+            try MoneyMath.quantity(amount)
+            let balance = try MoneyMath.add(portfolio.balance(in: .funding), amount)
+            portfolio.setBalance(balance, in: .funding)
+            entry = Entry(id: id, date: date, kind: .deposit, asset: "USD", amount: amount,
+                          usd: amount, externalFlow: amount, destinationAccount: .funding)
+            changedValue = true
+
+        case let .moveAccountFunds(amount, source, destination):
+            try portfolio.transfer(amount, from: source, to: destination)
+            entry = Entry(id: id, date: date, kind: .accountTransfer, asset: "USD", amount: amount, usd: amount,
+                          sourceAccount: source, destinationAccount: destination)
+
+        case let .futures(action):
+            var account = portfolio.futures ?? FuturesAccount()
+            switch action {
+            case let .open(request):
+                let fill = try FuturesTradingEngine.open(request, id: id, account: &account, quotes: futuresQuotes, at: date)
+                entry = futuresEntry(fill, kind: .futuresOpen, id: id, date: date)
+                changedValue = true
+            case let .close(pair, units):
+                let fill = try FuturesTradingEngine.close(pair, quantity: units, account: &account, quotes: futuresQuotes, at: date)
+                entry = futuresEntry(fill, kind: .futuresClose, id: id, date: date)
+                changedValue = true
+            case let .protect(pair, takeProfit, stopLoss):
+                try FuturesTradingEngine.setProtection(pair, takeProfit: takeProfit, stopLoss: stopLoss,
+                                                       account: &account, quotes: futuresQuotes, at: date)
+            case let .addMargin(pair, amount):
+                try FuturesTradingEngine.addMargin(amount, to: pair, account: &account, quotes: futuresQuotes, at: date)
+                entry = Entry(id: id, date: date, kind: .futuresMargin, asset: "USD", amount: amount,
+                              usd: amount, reference: account.positions[pair]?.id, destinationAccount: .futures)
+            }
+            portfolio.futures = account
 
         case let .setCash(amount):
             try MoneyMath.nonnegative(amount)
@@ -279,6 +317,32 @@ enum TradingEngine {
         if changedValue { portfolio.observe(prices: prices, at: date, force: true) }
         ledger.portfolios[index] = portfolio
         return ledger
+    }
+
+    static func settleFutures(_ original: Ledger, quotes: [PerpetualPair: FuturesQuote],
+                              prices: [String: Decimal], at date: Date) throws -> Ledger {
+        var ledger = original
+        for index in ledger.portfolios.indices {
+            var portfolio = ledger.portfolios[index]
+            guard var account = portfolio.futures, !account.positions.isEmpty else { continue }
+            let events = try FuturesTradingEngine.settle(account: &account, quotes: quotes, at: date)
+            guard !events.isEmpty else { continue }
+            portfolio.futures = account
+            for event in events {
+                let id = UUID()
+                guard ledger.operationIDs.insert(id).inserted else { throw SimulationError.duplicate }
+                portfolio.entries.append(futuresEntry(event.fill, kind: event.kind, id: id, date: date))
+            }
+            portfolio.observe(prices: prices, at: date, force: true)
+            ledger.portfolios[index] = portfolio
+        }
+        return ledger
+    }
+
+    private static func futuresEntry(_ fill: FuturesTradingEngine.Fill, kind: OperationKind, id: UUID, date: Date) -> Entry {
+        Entry(id: id, date: date, kind: kind, asset: fill.position.pair.assetID, amount: fill.quantity,
+              usd: fill.notional, fee: fill.fee, profit: fill.profit, reference: fill.position.id,
+              destinationAccount: .futures, futuresSide: fill.position.side)
     }
 
     static func settle(_ original: Ledger, execution: [String: Decimal], prices: [String: Decimal], at date: Date) throws -> Ledger {

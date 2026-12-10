@@ -8,6 +8,7 @@ struct Position: Codable, Equatable, Sendable {
 
 enum OperationKind: String, Codable, CaseIterable, Sendable {
     case buy, sell, swap, send, receive, deposit, adjustment, cardTopUp, cardReturn, cardPayment, refund, qrPayment, stakeReward
+    case accountTransfer, futuresOpen, futuresClose, futuresLiquidation, futuresStopLoss, futuresTakeProfit, futuresMargin
 }
 
 struct Entry: Codable, Identifiable, Equatable, Sendable {
@@ -28,6 +29,9 @@ struct Entry: Codable, Identifiable, Equatable, Sendable {
     var valuationUnavailable: Bool?
     var availableCashAfterFill: Decimal?
     var cardSubscription: Bool?
+    var sourceAccount: TradingAccount?
+    var destinationAccount: TradingAccount?
+    var futuresSide: FuturesSide?
 
     var settlementUSD: Decimal? {
         guard let usd else { return nil }
@@ -80,6 +84,9 @@ struct Portfolio: Codable, Identifiable, Equatable, Sendable {
     var history: [PortfolioPoint] = []
     var primaryCardID: UUID?
     var stakes: [Stake]?
+    // Schema 1 stored only Spot cash. Missing accounts start empty when loading old ledgers.
+    var fundingCash: Decimal?
+    var futures: FuturesAccount?
 
     func freeCash() throws -> Decimal {
         try orders.filter { $0.status == .open && $0.side == .buy }
@@ -94,6 +101,11 @@ struct Portfolio: Codable, Identifiable, Equatable, Sendable {
     }
 
     func value(prices: [String: Decimal]) throws -> Decimal {
+        let accountCash = try MoneyMath.addValuation(fundingCash ?? 0, futures?.balance ?? 0)
+        return try MoneyMath.addValuation(spotValue(prices: prices), accountCash)
+    }
+
+    func spotValue(prices: [String: Decimal]) throws -> Decimal {
         try positions.keys.sorted().reduce(cash) { subtotal, asset in
             guard let price = prices[asset], let position = positions[asset], price > 0 else {
                 throw SimulationError.missingQuote
@@ -289,6 +301,10 @@ struct Ledger: Codable, Equatable, Sendable {
                   zip(portfolio.history, portfolio.history.dropFirst()).allSatisfy({ $0.0.date < $0.1.date })
             else { throw SimulationError.invalidBackup }
             try MoneyMath.nonnegative(portfolio.cash)
+            try MoneyMath.nonnegative(portfolio.fundingCash ?? 0)
+            try portfolio.futures?.validate()
+            guard portfolio.futures?.positions.values.allSatisfy({ operationIDs.contains($0.id) }) != false
+            else { throw SimulationError.invalidBackup }
             for (asset, position) in portfolio.positions {
                 guard assets.contains(asset), try portfolio.freeUnits(asset) >= 0 else { throw SimulationError.invalidBackup }
                 try MoneyMath.quantity(position.units)
@@ -329,6 +345,12 @@ struct Ledger: Codable, Equatable, Sendable {
                       entry.counterAsset.map(assets.contains) ?? true else { throw SimulationError.invalidBackup }
                 try MoneyMath.nonnegative(entry.amount)
                 try MoneyMath.nonnegative(entry.fee)
+                if entry.kind == .accountTransfer {
+                    guard let source = entry.sourceAccount, let destination = entry.destinationAccount,
+                          source != destination, entry.amount > 0, entry.asset == "USD",
+                          entry.usd == entry.amount, entry.externalFlow == 0, entry.profit == nil, entry.fee == 0
+                    else { throw SimulationError.invalidBackup }
+                }
                 if let usd = entry.usd { try MoneyMath.nonnegative(usd) }
                 guard !entry.externalFlow.isNaN, !(entry.profit?.isNaN ?? false) else { throw SimulationError.invalidBackup }
             }

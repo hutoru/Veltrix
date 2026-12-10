@@ -5,6 +5,7 @@ enum SimulationError: String, Error, Equatable, Sendable {
     case invalidAmount, precision, insufficientCash, insufficientAsset, missingQuote
     case missingRecord, duplicate, invalidPair, invalidBackup, reservedAsset
     case cardFrozen, cardLimit, cardHasBalance, alreadyRefunded, invalidName, invalidAddress
+    case futuresPositionConflict
 }
 
 enum MoneyMath {
