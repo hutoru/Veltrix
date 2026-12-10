@@ -30,12 +30,22 @@ jobs:
     needs: tests
     if: ${{ !cancelled() && (inputs.task == 'release' || (startsWith(inputs.task, 'release_with_') && needs.tests.result == 'success')) }}
     runs-on: macos-26-intel
-    timeout-minutes: 16
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v6
 
       - name: Install XcodeGen
-        run: brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+        shell: bash
+        run: |
+          set -euo pipefail
+          tool="$RUNNER_TEMP/veltrix-xcodegen"
+          mkdir -p "$tool"
+          curl -fsSL --retry 2 --max-time 45 -o "$tool/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/download/2.49.0/xcodegen.zip
+          printf '%s  %s\n' ae5598b33a19ad1e23e775d6648f97375c3529c970905f489358a21055b65e53 "$tool/xcodegen.zip" | shasum -a 256 -c
+          /usr/bin/unzip -q "$tool/xcodegen.zip" -d "$tool"
+          chmod +x "$tool/xcodegen/bin/xcodegen"
+          "$tool/xcodegen/bin/xcodegen" --version
+          echo "$tool/xcodegen/bin" >> "$GITHUB_PATH"
 
       - name: Select Xcode and generate project
         shell: bash
