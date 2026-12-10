@@ -637,11 +637,14 @@ import SwiftUI
                     let units = Display.number(entry.amount, maximum: FinancialFormatter.pricePrecision(entry.amount, minimum: 4))
                     let quantity = entry.asset == "USD" ? nil : "\(units) \(Asset.ticker(entry.asset))"
                     let amount = entry.settlementUSD.map(notificationMoney) ?? quantity
-                    let balance = entry.destinationAccount.map { account in
-                        (try? portfolio.transferable(from: account)) ?? 0
-                    } ?? entry.availableCashAfterFill ?? (try? portfolio.freeCash()) ?? portfolio.cash
+                    let balance: Decimal?
+                    if let account = entry.destinationAccount {
+                        balance = try? portfolio.transferable(from: account, quotes: settlementQuotes)
+                    } else {
+                        balance = entry.availableCashAfterFill ?? (try? portfolio.freeCash()) ?? portfolio.cash
+                    }
                     summary = .init(quantity: privateNotifications ? nil : quantity, amount: privateNotifications ? nil : amount,
-                                    balance: hideNotificationBalance ? nil : notificationMoney(balance))
+                                    balance: hideNotificationBalance ? nil : balance.map(notificationMoney))
                 }
                 notificationSink(entry, filled, summary)
             }

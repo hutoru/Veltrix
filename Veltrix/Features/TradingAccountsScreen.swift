@@ -21,7 +21,10 @@ struct TradingAccountsScreen: View {
                 if !fundingDeposit {
                     Picker("From account", selection: $source) { accountOptions }
                     Picker("To account", selection: $destination) { accountOptions }
-                    LabeledContent("Transferable balance", value: model.money(try? portfolio.transferable(from: source)))
+                    TimelineView(.periodic(from: .now, by: 5)) { context in
+                        let available = try? portfolio.transferable(from: source, quotes: model.settlementQuotes, at: context.date)
+                        LabeledContent("Transferable balance", value: model.money(available))
+                    }
                 }
                 TextField("Amount", text: $amount)
                     .keyboardType(.decimalPad)

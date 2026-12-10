@@ -48,7 +48,12 @@ final class FuturesTradingTests: XCTestCase {
         XCTAssertEqual(account.balance, Decimal(string: "99.78"))
         let price = quote(.bitcoin, last: 130, mark: 130)
         XCTAssertEqual(try position.unrealized(at: price), 40)
-        XCTAssertThrowsError(try TradingEngine.apply(.moveAccountFunds(1, from: .futures, to: .spot), to: ledger))
+        XCTAssertEqual(try ledger.portfolios[0].transferable(from: .futures), Decimal(string: "77.78"))
+        XCTAssertThrowsError(try TradingEngine.apply(.moveAccountFunds(78, from: .futures, to: .spot), to: ledger))
+        let withdrawn = try TradingEngine.apply(.moveAccountFunds(20, from: .futures, to: .spot), to: ledger)
+        XCTAssertEqual(withdrawn.portfolios[0].futures?.balance, Decimal(string: "79.78"))
+        XCTAssertEqual(withdrawn.portfolios[0].balance(in: .spot), 20)
+        XCTAssertEqual(withdrawn.portfolios[0].futures?.positions[.bitcoin], position)
         let closed = try TradingEngine.apply(.futures(.close(.bitcoin, quantity: 1)), to: ledger,
                                              at: time, futuresQuotes: [.bitcoin: price])
         let remainder = try XCTUnwrap(closed.portfolios[0].futures?.positions[.bitcoin])
@@ -81,6 +86,10 @@ final class FuturesTradingTests: XCTestCase {
                           other: [.bitcoin: quote(.bitcoin, last: 100, mark: 100),
                                   .ether: quote(.ether, last: 100, mark: 100)])
         let falling = quote(.bitcoin, last: 10, mark: 10)
+        XCTAssertThrowsError(try TradingEngine.apply(.moveAccountFunds(1, from: .futures, to: .funding),
+                                                     to: ledger, at: time, futuresQuotes: [.bitcoin: falling])) {
+            XCTAssertEqual($0 as? SimulationError, .missingQuote)
+        }
         XCTAssertEqual(try TradingEngine.settleFutures(ledger, quotes: [.bitcoin: falling], prices: [:], at: time), ledger)
         let reopened = try SimulationBackup.load(SimulationBackup.export(ledger))
         let quotes = [.bitcoin: falling, PerpetualPair.ether: quote(.ether, last: 100, mark: 100)]

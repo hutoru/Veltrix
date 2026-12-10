@@ -22,18 +22,21 @@ extension Portfolio {
         }
     }
 
-    func transferable(from account: TradingAccount) throws -> Decimal {
+    func transferable(from account: TradingAccount, quotes: [PerpetualPair: FuturesQuote] = [:],
+                      at date: Date = Date()) throws -> Decimal {
         switch account {
         case .funding: return balance(in: account)
         case .spot: return try freeCash()
-        case .futures: return futures?.positions.isEmpty == false ? 0 : balance(in: account)
+        case .futures:
+            return try FuturesTradingEngine.withdrawable(in: futures ?? FuturesAccount(), quotes: quotes, at: date)
         }
     }
 
-    mutating func transfer(_ amount: Decimal, from source: TradingAccount, to destination: TradingAccount) throws {
+    mutating func transfer(_ amount: Decimal, from source: TradingAccount, to destination: TradingAccount,
+                           quotes: [PerpetualPair: FuturesQuote], at date: Date) throws {
         guard source != destination else { throw SimulationError.invalidPair }
         try MoneyMath.quantity(amount)
-        guard try transferable(from: source) >= amount else { throw SimulationError.insufficientCash }
+        guard try transferable(from: source, quotes: quotes, at: date) >= amount else { throw SimulationError.insufficientCash }
         let remaining = try MoneyMath.subtract(balance(in: source), amount)
         let received = try MoneyMath.add(balance(in: destination), amount)
         setBalance(remaining, in: source)

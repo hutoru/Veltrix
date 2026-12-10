@@ -158,7 +158,7 @@ enum TradingEngine {
             changedValue = true
 
         case let .moveAccountFunds(amount, source, destination):
-            try portfolio.transfer(amount, from: source, to: destination)
+            try portfolio.transfer(amount, from: source, to: destination, quotes: futuresQuotes, at: date)
             entry = Entry(id: id, date: date, kind: .accountTransfer, asset: "USD", amount: amount, usd: amount,
                           sourceAccount: source, destinationAccount: destination)
 

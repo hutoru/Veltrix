@@ -173,6 +173,19 @@ enum FuturesTradingEngine {
         return try max(0, MoneyMath.add(bookedFree, min(0, pnl)))
     }
 
+    static func withdrawable(in account: FuturesAccount, quotes: [PerpetualPair: FuturesQuote], at date: Date) throws -> Decimal {
+        let free = try available(in: account, quotes: quotes, at: date)
+        let crossPositions = account.positions.values.filter { $0.mode == .cross }
+        guard free > 0, let cross = crossPositions.min(by: { $0.pair.rawValue < $1.pair.rawValue }) else { return free }
+        let quote = try observed(cross.pair, quotes, date)
+        let collateral = try riskCollateral(for: cross, account: account, quotes: quotes, at: date)
+        let equity = try MoneyMath.add(collateral, cross.unrealized(at: quote))
+        let threshold = try quote.usd(cross.maintenance(at: quote.mark))
+        let headroom = try MoneyMath.subtract(equity, threshold)
+        let quantum = try MoneyMath.divide(1, 1_000_000_000_000)
+        return try min(free, max(0, MoneyMath.subtract(headroom, quantum)))
+    }
+
     static func open(_ request: FuturesOpenRequest, id: UUID, account: inout FuturesAccount,
                      quotes: [PerpetualPair: FuturesQuote], at date: Date) throws -> Fill {
         let contract = request.contract
