@@ -246,10 +246,17 @@ enum FuturesTradingEngine {
         let cross = positions.filter { $0.mode == .cross }
         if let position = cross.first, cross.allSatisfy({ (try? observed($0.pair, quotes, date)) != nil }),
            try shouldLiquidate(position, account: next, quotes: quotes, at: date) {
-            let priced = try cross.map { position in
+            var priced: [(position: FuturesPosition, quote: FuturesQuote, pnl: Decimal)] = []
+            for position in cross {
                 let quote = try observed(position.pair, quotes, date)
-                return (position: position, quote: quote, pnl: try position.unrealized(at: quote))
-            }.sorted { $0.pnl == $1.pnl ? $0.position.pair.rawValue < $1.position.pair.rawValue : $0.pnl > $1.pnl }
+                let pnl = try position.unrealized(at: quote)
+                priced.append((position, quote, pnl))
+            }
+            // Apply gains before capped losses. Stable tie-breaks keep journal order reproducible.
+            priced.sort { left, right in
+                if left.pnl != right.pnl { return left.pnl > right.pnl }
+                return left.position.pair.rawValue < right.position.pair.rawValue
+            }
             for (position, quote, _) in priced {
                 let fill = try close(position, units: position.quantity, price: quote.mark, quote: quote, account: &next)
                 events.append((fill, .futuresLiquidation))
