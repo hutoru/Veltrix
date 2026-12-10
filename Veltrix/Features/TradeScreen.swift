@@ -119,7 +119,7 @@ struct TradeEditor: View {
                 }
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Done") { focusedField = nil }
+                    Button("Done", action: dismissEditing)
                         .accessibilityIdentifier("keyboard.done")
                 }
             }
@@ -131,6 +131,11 @@ struct TradeEditor: View {
             .tint(theme.highlight)
             .onChange(of: asset) { _ in amount = ""; exactMaxUnits = nil; error = nil }
         }
+    }
+
+    private func dismissEditing() {
+        focusedField = nil
+        Keyboard.dismiss()
     }
 
     private var editor: some View {
@@ -151,6 +156,8 @@ struct TradeEditor: View {
                     TextField(network == nil ? (intent.action == .send ? "Recipient label" : "Sender label") : "Public address", text: $label)
                         .textInputAutocapitalization(.never).autocorrectionDisabled()
                         .focused($focusedField, equals: .counterparty)
+                        .submitLabel(.done)
+                        .onSubmit(dismissEditing)
                     IconButton(icon: "qrcode.viewfinder", label: "Scan QR code") { scanner = true }
                 }.padding(.horizontal, 12)
                     .background(theme.surface, in: RoundedRectangle(cornerRadius: 12))
